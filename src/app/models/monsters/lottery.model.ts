@@ -1,5 +1,8 @@
 import { ResourceReward } from '../resource';
+import { eggResourceId, FARMER_WORKER_INDEX, EGG_FARMER_LEVEL_REQUIRED } from './egg.model';
 import { UnlockMethod } from '../unlocks/unlock-method';
+
+const EGG_CHEST_UNLOCK = UnlockMethod.workerLevel(FARMER_WORKER_INDEX, EGG_FARMER_LEVEL_REQUIRED);
 
 export const LOTTERY_WORKER_INDEX = 8;
 
@@ -145,6 +148,7 @@ export const LIST_CHEST: ChestDefinition[] = [
     drops: [
       { resourceId: 'food', amount: 3, probability: 80 },
       { resourceId: 'bait', amount: 1, probability: 20 },
+      { resourceId: eggResourceId('monster1'), amount: 1, probability: 8, unlockMethod: EGG_CHEST_UNLOCK },
     ],
   },
   {
@@ -156,6 +160,8 @@ export const LIST_CHEST: ChestDefinition[] = [
     drops: [
       { resourceId: 'mosh-tooth', amount: 2, probability: 70 },
       { resourceId: 'ticket', amount: 1, probability: 25 },
+      { resourceId: eggResourceId('monster3'), amount: 1, probability: 6, unlockMethod: EGG_CHEST_UNLOCK },
+      { resourceId: eggResourceId('monster4'), amount: 1, probability: 6, unlockMethod: EGG_CHEST_UNLOCK },
       {
         resourceId: 'detritus',
         amount: 1,
@@ -172,6 +178,7 @@ export const LIST_CHEST: ChestDefinition[] = [
     weight: 5,
     drops: [
       { resourceId: 'super-mosh-core', amount: 1, probability: 90 },
+      { resourceId: eggResourceId('monster2'), amount: 1, probability: 8, unlockMethod: EGG_CHEST_UNLOCK },
       {
         resourceId: 'mosh-paw',
         amount: 1,

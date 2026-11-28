@@ -407,6 +407,14 @@ export class HouseStateService {
     };
   }
 
+  getFamiliarUpgrade(upgradeId: string, type: string): number {
+    return this.houses.reduce((total, house) => {
+      const upgrade = house.familiarUpgrade;
+      if (!upgrade || !house.unlocked || upgrade.upgradeId !== upgradeId || upgrade.type !== type) return total;
+      return total + house.level * upgrade.bonusPerLevel;
+    }, 0);
+  }
+
   getDishUpgradeBonuses(dishId: string): { duration: number; modifiers: Partial<KitchenModifiers> } {
     const modifiers: Partial<KitchenModifiers> = {};
     let duration = 0;

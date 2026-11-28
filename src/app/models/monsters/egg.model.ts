@@ -1,4 +1,5 @@
 import { GameResource } from '../resource';
+import { UnlockMethod } from '../unlocks/unlock-method';
 import { WorkerUnlock } from '../unlocks/worker-unlock.model';
 import { Monster } from './monster.model';
 import { MonsterBiomeId } from './monster-biome.model';
@@ -61,3 +62,17 @@ export function findEggsByBiome(biome: MonsterBiomeId | undefined): EggResource[
 export function isEggResourceId(resourceId: string): boolean {
   return EGG_RESOURCES.some((egg) => egg.id === resourceId);
 }
+
+export interface EggSlotDefinition {
+  id: number;
+  price?: { essence?: number; tickets?: number };
+  unlockMethod?: UnlockMethod;
+}
+
+/** Le premier emplacement est offert avec les œufs. Les suivants s'achètent. */
+export const EGG_SLOTS: EggSlotDefinition[] = [
+  { id: 0 },
+  { id: 1, price: { essence: 200 } },
+  { id: 2, price: { tickets: 80 }, unlockMethod: UnlockMethod.workerLevel(FARMER_WORKER_INDEX, 500) },
+  { id: 3, price: { essence: 500 } },
+];

@@ -9,6 +9,7 @@ export interface UnlockContext {
   getPowerBought?: (powerId: string) => boolean;
   getPlannedCombatWins?: (combatId: string) => number;
   getRespect?: () => number;
+  getFamiliarLevel?: (monsterId: string) => number;
 }
 
 export type UnlockPredicate = (context: UnlockContext) => boolean;
@@ -112,6 +113,13 @@ export class UnlockMethod {
     return UnlockMethod.custom(
       (context) => (context.getRespect ? context.getRespect() : 0) >= respect,
       `${respect} de respect`
+    );
+  }
+
+  static familiarLevel(monsterId: string, level: number): UnlockMethod {
+    return UnlockMethod.custom(
+      (context) => (context.getFamiliarLevel ? context.getFamiliarLevel(monsterId) : 0) >= level,
+      `Familier ${monsterId} niveau ${level}`
     );
   }
 

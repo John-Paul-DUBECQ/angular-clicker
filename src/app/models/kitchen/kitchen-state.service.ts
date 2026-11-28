@@ -35,6 +35,19 @@ export class KitchenStateService {
     private houseState: HouseStateService
   ) {}
 
+  /** Bonus d'un plat actif sur un passif de familier. */
+  getPassiveUpgrade(upgradeId: string, type: string, now = Date.now()): number {
+    return LIST_DISH.reduce((total, dish) => {
+      if ((this.buffEndsAt[dish.id] ?? 0) <= now) return total;
+      return total + dish.effects.reduce((sum, effect) => {
+        if (effect.kind !== 'familiar-upgrade' || effect.upgradeId !== upgradeId || effect.upgradeType !== type) {
+          return sum;
+        }
+        return sum + effect.baseValue;
+      }, 0);
+    }, 0);
+  }
+
   getView(context: UnlockContext, now = Date.now()): KitchenView {
     const unlocked = isKitchenUnlocked(context.getWorkerLevel);
     const modifiers = this.getModifiers(now);
@@ -137,7 +150,8 @@ export class KitchenStateService {
       stock: this.stock[dish.id] ?? 0,
       effectLabels: dish.effects.map((effect) => {
         const modifier = DISH_EFFECT_MODIFIER[effect.kind];
-        return describeDishEffect(effect.kind, effect.baseValue + (bonuses[modifier] ?? 0));
+        const bonus = modifier ? bonuses[modifier] ?? 0 : 0;
+        return describeDishEffect(effect.kind, effect.baseValue + bonus);
       }),
       durationSeconds: dish.baseDurationSeconds + durationBonusSeconds,
       remainingSeconds: Math.ceil(remainingMs / 1000),

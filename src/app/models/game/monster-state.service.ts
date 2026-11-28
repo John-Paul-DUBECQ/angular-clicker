@@ -16,7 +16,15 @@ import {
   PlannedCombatHealthBars,
   PlannedCombatView,
 } from '../monsters/planned-combat.model';
-import { isMonsterBiomeId, MONSTER_BIOMES, MonsterBiomeId } from '../monsters/monster-biome.model';
+import {
+  biomeOfZone,
+  isMonsterBiomeId,
+  isMonsterZoneId,
+  MONSTER_BIOMES,
+  MONSTER_ZONES,
+  MonsterBiomeId,
+  MonsterZoneId,
+} from '../monsters/monster-biome.model';
 import { EXPLORER_WORKER_INDEX, isExplorerUnlocked } from '../unlocks/explorer-unlock';
 import { UnlockUpgradeService } from './unlock-upgrade.service';
 import { MissionStateService } from './mission-state.service';
@@ -24,6 +32,7 @@ import { LotteryStateService } from './lottery-state.service';
 import { KitchenStateService } from '../kitchen/kitchen-state.service';
 import { emptyKitchenModifiers, scaleResourceAmount } from '../kitchen/dish.model';
 import { PrimeStateService } from '../primes/prime-state.service';
+import { PRIME_HP_PER_SECOND_MAX, PRIME_HP_PER_SECOND_MIN } from '../primes/prime.model';
 
 /** Référence de difficulté pour calculer les récompenses selon les PV vaincus. */
 const MONSTER_HP_BASE_SECONDS = 12;
@@ -97,7 +106,7 @@ export class MonsterStateService {
   private currentPlannedCombatId: string | null = null;
   private currentPlannedCombatEnemyIndex = 0;
   private currentPrimeActive = false;
-  private selectedBiome: MonsterBiomeId = 'forest';
+  private selectedZone: MonsterZoneId = 'forest';
   /** Horloge injectable pour simuler le temps réel quand l’onglet est inactif. */
   private nowProvider: (() => number) | null = null;
 
@@ -131,9 +140,39 @@ export class MonsterStateService {
     if (!this.isMonsterUnlocked(workers, workersAvailable)) return;
 
     const monsterLevel = workersAvailable[MONSTER_WORKER_INDEX]?.level ?? 0;
-    const monster = this.pickMonsterForLevel(monsterLevel, this.selectedBiome, workers, workersAvailable);
+    const monster = this.pickMonsterForLevel(monsterLevel, this.selectedZone, workers, workersAvailable);
     if (!monster) return;
+    this.beginWildEncounter(monster, getShopMult);
+  }
 
+  /**
+   * Fait apparaître un monstre de la zone courante.
+   * Sans identifiant, tirage du pool. Avec identifiant, seulement s'il en fait partie.
+   * Refusé s'il y a déjà un monstre.
+   */
+  spawnChosenMonster(
+    monsterId: string | undefined,
+    workers: WorkerAutoData[],
+    workersAvailable: WorkerAutoData[],
+    getShopMult: GetShopMultiplierForWorker
+  ): boolean {
+    if (this.currentMonsterId != null || !this.isMonsterUnlocked(workers, workersAvailable)) return false;
+    const monsterLevel = workersAvailable[MONSTER_WORKER_INDEX]?.level ?? 0;
+    const eligible = this.eligibleMonsters(monsterLevel, this.selectedZone, workers, workersAvailable);
+    const monster = monsterId
+      ? eligible.find((entry) => entry.id === monsterId) ?? null
+      : this.pickWeightedMonster(eligible);
+    if (!monster) return false;
+    this.beginWildEncounter(monster, getShopMult);
+    return true;
+  }
+
+  getEligibleMonsters(workers: WorkerAutoData[], workersAvailable: WorkerAutoData[]): Monster[] {
+    const monsterLevel = workersAvailable[MONSTER_WORKER_INDEX]?.level ?? 0;
+    return this.eligibleMonsters(monsterLevel, this.selectedZone, workers, workersAvailable);
+  }
+
+  private beginWildEncounter(monster: Monster, getShopMult: GetShopMultiplierForWorker): void {
     this.currentPrimeActive = false;
     const lootMult = Math.max(0.1, monster.lootMultiplier ?? 1);
     this.clearHealthBars();
@@ -143,8 +182,13 @@ export class MonsterStateService {
     const hpMultiplier = (this.isBoss
       ? randomBetween(BOSS_HP_MULT_MIN, BOSS_HP_MULT_MAX)
       : randomBetween(MONSTER_HP_MULT_MIN, MONSTER_HP_MULT_MAX)) * shopStats.hp;
-    const hpBase = baseProduction * MONSTER_HP_BASE_SECONDS * hpMultiplier * lootMult;
-    this.maxHp = Math.max(1, Math.floor(hpBase));
+    this.maxHp = this.encounterHp(
+      baseProduction,
+      MONSTER_HP_BASE_SECONDS,
+      hpMultiplier,
+      lootMult,
+      monster.difficulty ?? 1
+    );
     this.currentHp = this.maxHp;
 
     const baseTimeLimit = this.isBoss
@@ -172,18 +216,18 @@ export class MonsterStateService {
   }
 
   startPlannedCombat(id: string, workers: WorkerAutoData[], workersAvailable: WorkerAutoData[]): boolean {
-    if (this.currentMonsterId != null) return false;
     const combat = listPlannedCombat.find((entry) => entry.id === id);
     if (
       !combat
       || combat.enemies.length === 0
       || !isExplorerUnlocked(workers, workersAvailable)
-      || combat.biome !== this.selectedBiome
+      || combat.biome !== this.selectedZone
       || !this.isBiomeUnlocked(combat.biome)
       || !this.isPlannedCombatUnlocked(combat, workers, workersAvailable)
     ) return false;
     if ((this.plannedCombatCooldownEnds[combat.id] ?? 0) > this.now()) return false;
 
+    this.releaseCurrentEncounter();
     this.currentPlannedCombatId = combat.id;
     this.currentPlannedCombatEnemyIndex = 0;
     this.currentMonsterId = combat.id;
@@ -195,9 +239,38 @@ export class MonsterStateService {
     return true;
   }
 
-  /** Lance la cible d'une prime. Les PV sont déjà calculés (très au-dessus du DPS AFK). */
+  /**
+   * Coefficient de prime (5–20) ramené sur la plage des monstres normaux (1,5–3,2).
+   * Le tirage de la prime reste le facteur de difficulté, le combat a la même échelle que le mode normal.
+   */
+  primeHpCoefficient(hpPerSecond: number): number {
+    const span = PRIME_HP_PER_SECOND_MAX - PRIME_HP_PER_SECOND_MIN;
+    const ratio = span <= 0 ? 0 : (hpPerSecond - PRIME_HP_PER_SECOND_MIN) / span;
+    const t = Math.min(1, Math.max(0, ratio));
+    return MONSTER_HP_MULT_MIN + t * (MONSTER_HP_MULT_MAX - MONSTER_HP_MULT_MIN);
+  }
+
+  /** PV = production × secondes × coefficient × butin × difficulté. */
+  encounterHp(
+    productionPerSecond: number,
+    baseSeconds: number,
+    coefficient: number,
+    lootMultiplier: number,
+    difficulty: number
+  ): number {
+    return Math.max(1, Math.floor(
+      productionPerSecond
+      * baseSeconds
+      * coefficient
+      * Math.max(0.1, lootMultiplier)
+      * Math.max(0.1, difficulty)
+    ));
+  }
+
+  /** Lance la cible d'une prime. Les PV suivent le calcul des monstres normaux. */
   startPrime(monster: Monster, timeLimitSeconds: number, hp: number): boolean {
-    if (this.currentMonsterId != null || timeLimitSeconds <= 0 || hp <= 0) return false;
+    if (timeLimitSeconds <= 0 || hp <= 0) return false;
+    this.releaseCurrentEncounter();
     this.currentPrimeActive = true;
     this.currentPlannedCombatId = null;
     this.currentPlannedCombatEnemyIndex = 0;
@@ -222,7 +295,7 @@ export class MonsterStateService {
       !combat
       || !trapEncounter
       || this.currentMonsterId != null
-      || combat.biome !== this.selectedBiome
+      || combat.biome !== this.selectedZone
       || !this.isBiomeUnlocked(combat.biome)
       || !isExplorerUnlocked(workers, workersAvailable)
       || !this.isPlannedCombatUnlocked(combat, workers, workersAvailable)
@@ -287,6 +360,23 @@ export class MonsterStateService {
     };
   }
 
+  isZoneUnlocked(zoneId: MonsterZoneId): boolean {
+    const definition = MONSTER_ZONES.find((entry) => entry.id === zoneId);
+    return !!definition && (
+      definition.unlockAfterCombatId == null
+      || (this.plannedCombatWins[definition.unlockAfterCombatId] ?? 0) > 0
+    );
+  }
+
+  getUnlockedZones(): Record<MonsterZoneId, boolean> {
+    return {
+      forest: this.isZoneUnlocked('forest'),
+      beach: this.isZoneUnlocked('beach'),
+      'forest-2': this.isZoneUnlocked('forest-2'),
+      mine: this.isZoneUnlocked('mine'),
+    };
+  }
+
   private isPlannedCombatUnlocked(
     combat: PlannedCombat,
     workers: WorkerAutoData[],
@@ -303,10 +393,19 @@ export class MonsterStateService {
   /** Tire un monstre parmi ceux débloqués, pondéré par probabilityToSpawn. */
   private pickMonsterForLevel(
     workerLevel: number,
-    biome: MonsterBiomeId,
+    zone: MonsterZoneId,
     workers: WorkerAutoData[],
     workersAvailable: WorkerAutoData[]
   ): Monster | null {
+    return this.pickWeightedMonster(this.eligibleMonsters(workerLevel, zone, workers, workersAvailable));
+  }
+
+  private eligibleMonsters(
+    workerLevel: number,
+    zone: MonsterZoneId,
+    workers: WorkerAutoData[],
+    workersAvailable: WorkerAutoData[]
+  ): Monster[] {
     const explorer = workersAvailable[EXPLORER_WORKER_INDEX];
     const explorerLevel = explorer && workers.includes(explorer) ? explorer.level : 0;
     const context: UnlockContext = {
@@ -317,9 +416,13 @@ export class MonsterStateService {
         return null;
       },
     };
-    const eligible = listMonster.filter((m) => {
-      return (m.biome ?? 'forest') === biome && (m.unlockMethod?.isUnlocked(context) ?? false);
+    return listMonster.filter((monster) => {
+      const zones = monster.spawnZones.length > 0 ? monster.spawnZones : [monster.biome ?? 'forest'];
+      return zones.includes(zone) && (monster.unlockMethod?.isUnlocked(context) ?? false);
     });
+  }
+
+  private pickWeightedMonster(eligible: Monster[]): Monster | null {
     if (eligible.length === 0) return null;
     if (eligible.length === 1) return eligible[0];
     const totalWeight = eligible.reduce((s, m) => s + (m.probabilityToSpawn ?? 1), 0);
@@ -414,6 +517,21 @@ export class MonsterStateService {
     return healthBars.click + healthBars.afk + healthBars.pet;
   }
 
+  /** Abandonne le combat affiché sans récompense, pour lancer une prime ou une aventure. */
+  private releaseCurrentEncounter(): void {
+    if (this.currentMonsterId == null) return;
+    const wasPrime = this.currentPrimeActive;
+    this.currentPrimeActive = false;
+    this.currentMonsterId = null;
+    this.currentPlannedCombatId = null;
+    this.currentPlannedCombatEnemyIndex = 0;
+    this.currentHp = 0;
+    this.maxHp = 0;
+    this.isBoss = false;
+    this.clearHealthBars();
+    if (wasPrime) this.primeState?.endFight();
+  }
+
   private clearHealthBars(): void {
     this.currentHealthBars = { click: 0, afk: 0, pet: 0 };
     this.maxHealthBars = { click: 0, afk: 0, pet: 0 };
@@ -456,7 +574,7 @@ export class MonsterStateService {
     const essenceReward = Math.max(0, Math.floor(
       essenceBase * difficultyTime * this.essenceShopState.getEssenceMultiplier()
       * this.getKitchenModifiers().essenceDropMultiplier
-    ));
+    ) + this.essenceShopState.getFlatEssence());
     this.resources.addMonsterEssence(essenceReward);
 
     const dropsMultiplier = (1 + (this.unlockUpgrades?.getBonus('monster', 'drops') ?? 0))
@@ -670,11 +788,21 @@ export class MonsterStateService {
   }
 
   getSelectedBiome(): MonsterBiomeId {
-    return this.selectedBiome;
+    return biomeOfZone(this.selectedZone);
+  }
+
+  getSelectedZone(): MonsterZoneId {
+    return this.selectedZone;
   }
 
   setSelectedBiome(biome: MonsterBiomeId): void {
-    if (isMonsterBiomeId(biome) && this.isBiomeUnlocked(biome)) this.selectedBiome = biome;
+    if (!isMonsterBiomeId(biome) || !this.isBiomeUnlocked(biome)) return;
+    const zone = MONSTER_ZONES.find((entry) => entry.id === biome);
+    if (zone && this.isZoneUnlocked(zone.id)) this.selectedZone = zone.id;
+  }
+
+  setSelectedZone(zone: MonsterZoneId): void {
+    if (isMonsterZoneId(zone) && this.isZoneUnlocked(zone)) this.selectedZone = zone;
   }
 
   private finishPrime(

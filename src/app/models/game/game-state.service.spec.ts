@@ -730,4 +730,58 @@ describe('GameStateService solar bonuses', () => {
     expect(state.lottery?.luck).toBe(0);
     expect(state.lottery?.luckMultiplier).toBe(LOTTERY_STATS.luckMultiplier);
   });
+
+  it('scales wild monster hp by the monster difficulty', () => {
+    const workersAvailable = workerState.getWorkersAvailable();
+    const alchemist = workersAvailable[6];
+    alchemist.level = 1;
+    workerState.setWorkers([alchemist]);
+    spyOn(Math, 'random').and.returnValue(0.5);
+    monsterState.forceSpawnNext(workerState.getWorkers(), workersAvailable, () => 1);
+
+    const monster = monsterState.getCurrentMonsterView(workerState.getWorkers(), workersAvailable);
+    const base = workerState.calculateClicksPerSecond(() => 1);
+    const hpMultiplier = 1.5 + 0.5 * (3.2 - 1.5);
+    expect(monster?.monsterId).toBe('monster1');
+    expect(monster?.maxHp).toBe(Math.max(1, Math.floor(base * 12 * hpMultiplier * 1)));
+  });
+
+  it('spawns a harder forest pool in forest II and keeps adventures on the first forest', () => {
+    const workersAvailable = workerState.getWorkersAvailable();
+    const alchemist = workersAvailable[6];
+    const explorer = workersAvailable[8];
+    alchemist.level = 10;
+    explorer.level = 1;
+    workerState.setWorkers([alchemist, explorer]);
+    expect(monsterState.isZoneUnlocked('forest-2')).toBeFalse();
+    monsterState.setPlannedCombatWins({ 'planned-beach-10': 1 });
+    expect(monsterState.isZoneUnlocked('forest-2')).toBeTrue();
+    expect(listPlannedCombat.some((combat) => combat.biome === 'forest-2')).toBeFalse();
+    monsterState.setSelectedZone('forest-2');
+    expect(gameState.startPlannedCombat('planned-mosh-hunt')).toBeFalse();
+
+    spyOn(Math, 'random').and.returnValue(0);
+    monsterState.forceSpawnNext(workerState.getWorkers(), workersAvailable, () => 1);
+    const monster = monsterState.getCurrentMonsterView(workerState.getWorkers(), workersAvailable);
+    expect(['monster2', 'monster8']).toContain(monster?.monsterId);
+  });
+
+  it('saves the selected zone and familiar levels', () => {
+    const workersAvailable = workerState.getWorkersAvailable();
+    const explorer = workersAvailable[8];
+    explorer.level = 1;
+    workerState.setWorkers([...workerState.getWorkers(), explorer]);
+    monsterState.setPlannedCombatWins({
+      'planned-forest-10': 1,
+      'planned-beach-10': 1,
+    });
+    expect(gameState.setSelectedZone('forest-2')).toBeTrue();
+    const saved = JSON.parse(localStorage.getItem('clickerGameSave') ?? '{}');
+    saved.familiars = { levels: { monster1: 2 }, incubations: [], unlockedSlots: 1 };
+    expect(gameState.importSave(JSON.stringify(saved))).toBeTrue();
+    const state = gameState.getState();
+    expect(state.selectedZone).toBe('forest-2');
+    expect(state.selectedBiome).toBe('forest');
+    expect(state.breeding?.familiars.find((familiar) => familiar.monsterId === 'monster1')?.level).toBe(2);
+  });
 });

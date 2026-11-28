@@ -5,16 +5,6 @@ export const VESSEL_WORKER_INDEX = 7;
 
 export const VESSEL_LEVEL_REQUIRED = 1;
 
-/** Niveau du worker (Alchimiste) à partir duquel chaque monstre peut apparaître. */
-export const VESSEL_LEVELS_BY_VESSEL_ID: Record<string, number> = {
-  vessel1: 1,
-  vessel2: 1,
-};
-
-export function getLevelRequiredForVessel(vesselId: string): number | undefined {
-  return VESSEL_LEVELS_BY_VESSEL_ID[vesselId];
-}
-
 export interface VesselUnlockDefinition extends WorkerUnlock {
   /** Bonus dégâts vs vessels (pour plus tard). */
   damageMultiplier?: number;

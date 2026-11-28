@@ -130,20 +130,54 @@ describe('PrimeStateService', () => {
     });
 
     primes.tick(1_000, 'forest', true, { chanceBonus: 0, extraDurationSeconds: 60 });
-    primes.tick(1_000 + 5 * 60 * 1000, 'forest', true, { chanceBonus: 0, extraDurationSeconds: 60 });
-    const view = primes.getView(1_000 + 5 * 60 * 1000, 'forest', true, context);
-    const names = view.traders.map((trader) => trader.name);
-    expect(new Set(names).size).toBe(names.length);
-    expect(names.length).toBe(2);
+    const afkPerSecond = 1000;
+    const view = primes.getView(1_000, 'forest', true, context, { chanceBonus: 0, extraDurationSeconds: 0 }, 0, afkPerSecond);
+    expect(view.traders.length).toBe(1);
+    expect(view.traders[0].name).toBe('Terry');
 
-    resources.setClicks(45000);
-    const bait = view.traders
-      .reduce((trades, trader) => trades.concat(trader.trades), [] as typeof view.traders[0]['trades'])
-      .find((trade) => trade.id === 'bram-baits');
-    expect(bait?.discountedGoldCost).toBe(45000);
-    expect(primes.buyTrade('bram-baits', context)).toBeTrue();
+    const discounted = Math.max(1, Math.floor(afkPerSecond * 90 * 0.9));
+    resources.setClicks(discounted);
+    const bait = view.traders[0].trades.find((trade) => trade.id === 'terry-baits');
+    expect(bait?.discountedGoldCost).toBe(discounted);
+    expect(primes.buyTrade('terry-baits', context, 1, afkPerSecond)).toBeTrue();
     expect(resources.getResourceAmount('bait')).toBe(5);
-    expect(bait?.remaining).toBe(4);
+    expect(resources.getClicks()).toBe(0);
+
+    const later = primes.getView(2_000, 'forest', true, context, undefined, 0, afkPerSecond * 50);
+    const laterBait = later.traders[0].trades.find((trade) => trade.id === 'terry-baits');
+    expect(laterBait?.discountedGoldCost).toBe(discounted);
+  });
+
+  it('fige le prix en or et laisse acheter un très grand montant', () => {
+    primes.setSaveData({
+      respect: 40,
+      nextPrimeAt: 9_000_000,
+      unseen: false,
+      offers: [],
+      nextTraderAt: 9_000_000,
+      traders: [{
+        instanceId: 'trader-1',
+        merchantId: 'terry',
+        dialogue: 'Bonjour.',
+        endsAt: 60_000,
+      }],
+    });
+    const afkPerSecond = 117e48 / 360;
+    const clicks = 441e48;
+    resources.setClicks(clicks);
+    const first = primes.getView(1_000, 'forest', true, context, undefined, 0, afkPerSecond);
+    const tickets = first.traders[0].trades.find((trade) => trade.id === 'terry-tickets');
+    const price = tickets?.discountedGoldCost ?? 0;
+    expect(price).toBeGreaterThan(0);
+    expect(tickets?.canBuy).toBeTrue();
+
+    const later = primes.getView(2_000, 'forest', true, context, undefined, 0, afkPerSecond * 20);
+    const laterTickets = later.traders[0].trades.find((trade) => trade.id === 'terry-tickets');
+    expect(laterTickets?.discountedGoldCost).toBe(price);
+    expect(primes.buyTrade('terry-tickets', context, 1, afkPerSecond * 20)).toBeTrue();
+    expect(resources.getResourceAmount('ticket')).toBe(10);
+    expect(resources.getClicks()).toBeLessThan(clicks);
+    expect(primes.getSaveData().traders[0].goldCosts?.['terry-tickets']).toBe(price);
   });
 
   it('bloque un échange quand le stock du passage est épuisé', () => {
@@ -155,17 +189,17 @@ describe('PrimeStateService', () => {
       nextTraderAt: 9_000_000,
       traders: [{
         instanceId: 'trader-1',
-        merchantId: 'bram',
+        merchantId: 'terry',
         dialogue: 'Bonjour.',
         endsAt: 60_000,
-        bought: { 'bram-baits': 3 },
+        bought: { 'terry-baits': 3 },
       }],
     });
     resources.setClicks(500000);
-    const view = primes.getView(1_000, 'forest', true, context);
-    const bait = view.traders[0].trades.find((entry) => entry.id === 'bram-baits');
+    const view = primes.getView(1_000, 'forest', true, context, undefined, 0, 10);
+    const bait = view.traders[0].trades.find((entry) => entry.id === 'terry-baits');
     expect(bait?.remaining).toBe(1);
-    expect(primes.buyTrade('bram-baits', context, 10)).toBeTrue();
+    expect(primes.buyTrade('terry-baits', context, 10, 10)).toBeTrue();
     expect(resources.getResourceAmount('bait')).toBe(5);
     expect(primes.buyTrade('bram-baits', context, 1)).toBeFalse();
   });
@@ -179,16 +213,16 @@ describe('PrimeStateService', () => {
       nextTraderAt: 9_000_000,
       traders: [{
         instanceId: 'trader-1',
-        merchantId: 'lise',
+        merchantId: 'terry',
         dialogue: 'Bonjour.',
         endsAt: 60_000,
       }],
     });
-    resources.setResourceAmounts({ food: 100 });
-    const view = primes.getView(1_000, 'forest', true, context);
-    const trade = view.traders[0].trades.find((entry) => entry.id === 'lise-sea');
+    resources.setClicks(1_000_000);
+    const view = primes.getView(1_000, 'forest', true, context, undefined, 0, 100);
+    const trade = view.traders[0].trades.find((entry) => entry.id === 'terry-tickets');
     expect(trade?.canBuy).toBeFalse();
-    expect(primes.buyTrade('lise-sea', context)).toBeFalse();
+    expect(primes.buyTrade('terry-tickets', context, 1, 100)).toBeFalse();
   });
 
   it('paie l\'or, l\'essence et le butin quand le contrat est réussi', () => {

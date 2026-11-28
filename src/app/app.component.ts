@@ -17,7 +17,8 @@ import type { VesselReward } from './models/game/vessel-reward-notification.serv
 import { LoreNotificationService, LorePayload } from './models/lore/lore-notification.service';
 import { listMonster } from './models/monsters/list-monster';
 import { Monster } from './models/monsters/monster.model';
-import { MONSTER_BIOMES, MonsterBiomeId } from './models/monsters/monster-biome.model';
+import { MONSTER_ZONES, MonsterBiomeId, MonsterZoneId } from './models/monsters/monster-biome.model';
+import { FamiliarView } from './models/monsters/familiar.model';
 import { MissionSlotView } from './models/missions/mission.model';
 import { ChestDefinition, LIST_CHEST, LOTTERY_LOOT, LotteryLootDrop, getLotteryLuckBonus } from './models/monsters/lottery.model';
 import {
@@ -48,12 +49,16 @@ export class AppComponent implements OnInit, OnDestroy {
   devCommand = '';
   devCommandMessage = '';
   breedingView: 'monsters' | 'eggs' = 'monsters';
+  familiarBiome: MonsterBiomeId | 'all' = 'all';
+  spawnMonsterChoice = '';
+  merchantChoice = '';
+  eggChoiceBySlot: Record<number, string> = {};
   readonly resourceTradeQuantities: ResourceTradeQuantity[] = [1, 10, 100, 1000, 'max'];
   tradeQuantity: ResourceTradeQuantity = 1;
   traderQuantity: ResourceTradeQuantity = 1;
   readonly featureColorOptions = FEATURE_COLOR_OPTIONS;
   traderPopup: { trade: PrimeTradeView; left: string; top: string } | null = null;
-  readonly monsterBiomes = MONSTER_BIOMES;
+  readonly monsterZones = MONSTER_ZONES;
   readonly lotteryChests = LIST_CHEST;
   readonly lotteryLoot = LOTTERY_LOOT;
   private refreshInterval: ReturnType<typeof setInterval> | null = null;
@@ -619,19 +624,19 @@ export class AppComponent implements OnInit, OnDestroy {
     }
   }
 
-  setSelectedBiome(biome: MonsterBiomeId): void {
-    if (this.gameState.setSelectedBiome(biome)) {
+  setSelectedZone(zone: MonsterZoneId): void {
+    if (this.gameState.setSelectedZone(zone)) {
       this.refreshGameState();
     }
   }
 
-  get selectedBiomeDescription(): string {
-    return this.monsterBiomes.find((biome) => biome.id === this.game.selectedBiome)?.description ?? '';
+  get selectedZoneDescription(): string {
+    return this.monsterZones.find((zone) => zone.id === this.game.selectedZone)?.description ?? '';
   }
 
-  get plannedCombatsForSelectedBiome(): NonNullable<Game['plannedCombats']> {
+  get plannedCombatsForSelectedZone(): NonNullable<Game['plannedCombats']> {
     return (this.game.plannedCombats ?? []).filter(
-      (combat) => combat.biome === this.game.selectedBiome
+      (combat) => combat.biome === this.game.selectedZone
     );
   }
 
@@ -641,8 +646,38 @@ export class AppComponent implements OnInit, OnDestroy {
     ).length;
   }
 
-  isBiomeUnlocked(biome: MonsterBiomeId): boolean {
-    return this.game.unlockedBiomes?.[biome] === true;
+  isZoneUnlocked(zone: MonsterZoneId): boolean {
+    return this.game.unlockedZones?.[zone] === true;
+  }
+
+  familiarsForBiome(): FamiliarView[] {
+    const familiars = this.game.breeding?.familiars ?? [];
+    if (this.familiarBiome === 'all') return familiars;
+    return familiars.filter((familiar) => familiar.biome === this.familiarBiome);
+  }
+
+  setEggChoice(slotId: number, monsterId: string): void {
+    this.eggChoiceBySlot = { ...this.eggChoiceBySlot, [slotId]: monsterId };
+  }
+
+  placeEgg(slotId: number, monsterId: string): void {
+    if (this.gameState.placeEgg(slotId, monsterId)) {
+      this.refreshGameState();
+    }
+  }
+
+  unlockEggSlot(): void {
+    if (this.gameState.unlockEggSlot()) this.refreshGameState();
+  }
+
+  spawnFamiliarMonster(choose: boolean): void {
+    const spawned = this.gameState.spawnFamiliarMonster(choose ? this.spawnMonsterChoice : undefined);
+    if (spawned) this.refreshGameState();
+  }
+
+  callFamiliarMerchant(choose: boolean): void {
+    const called = this.gameState.callFamiliarMerchant(choose ? this.merchantChoice : undefined);
+    if (called) this.refreshGameState();
   }
 
   trackByIndex(index: number, _worker: WorkerAuto): number {
@@ -1049,7 +1084,9 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   get essenceShopItemsWithIndex(): { item: EssenceShopItem; index: number }[] {
-    return (this.game.essenceShopItems ?? []).map((item, index) => ({ item, index }));
+    return (this.game.essenceShopItems ?? [])
+      .map((item, index) => ({ item, index }))
+      .filter((entry) => this.gameState.isEssenceShopItemUnlocked(entry.index));
   }
 
   setWorkerView(view: 'workers' | 'essenceShop' | 'quests'): void {

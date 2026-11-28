@@ -25,6 +25,7 @@ import {
 import { Monster } from '../monsters/monster.model';
 import { ResourcesService } from './resources.service';
 import { KitchenStateService } from '../kitchen/kitchen-state.service';
+import { FamiliarStateService } from './familiar-state.service';
 
 @Injectable({ providedIn: 'root' })
 export class LotteryStateService {
@@ -34,6 +35,7 @@ export class LotteryStateService {
     private resources: ResourcesService,
     private kitchen: KitchenStateService,
     private missionState: MissionStateService,
+    private familiars: FamiliarStateService,
   ) {}
 
   getView(context: UnlockContext, biome: MonsterBiomeId = 'forest'): LotteryView {
@@ -147,7 +149,7 @@ export class LotteryStateService {
 
   private getLuck(context: UnlockContext): number {
     return getEffectiveLuck(
-      this.kitchen.getModifiers().luck,
+      this.kitchen.getModifiers().luck + this.familiars.getLuck(),
       LOTTERY_UNLOCK_METHOD.isUnlocked(context)
     );
   }

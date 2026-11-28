@@ -11,6 +11,7 @@ import {
   buildPrimeReward,
   discountedGoldCost,
   pickPrimeMonster,
+  primeGoldCost,
   primeRespectGainBase,
   primeRespectLoss,
   randomInt,
@@ -57,6 +58,7 @@ export class PrimeStateService {
   private nextOfferId = 1;
   private boardUnlocked = false;
   private lastNow = Date.now();
+  private afkRevenuePerSecond = 0;
 
   constructor(
     private resources: ResourcesService,
@@ -160,7 +162,15 @@ export class PrimeStateService {
     this.respect = Math.max(0, this.respect - loss);
   }
 
-  buyTrade(tradeId: string, context: UnlockContext, quantity = 1): boolean {
+  buyTrade(
+    tradeId: string,
+    context: UnlockContext,
+    quantity = 1,
+    afkRevenuePerSecond?: number
+  ): boolean {
+    if (afkRevenuePerSecond != null && Number.isFinite(afkRevenuePerSecond)) {
+      this.afkRevenuePerSecond = Math.max(0, afkRevenuePerSecond);
+    }
     const trade = PRIME_TRADES.find((entry) => entry.id === tradeId);
     const trader = this.traders.find((entry) =>
       entry.merchantId === trade?.merchantId && entry.endsAt > this.lastNow
@@ -169,14 +179,12 @@ export class PrimeStateService {
     const liveContext = this.withRespect(context);
     if (trade.unlockMethod && !trade.unlockMethod.isUnlocked(liveContext)) return false;
 
-    const gold = trade.goldCost != null
-      ? discountedGoldCost(trade.goldCost, this.discountBonus())
-      : 0;
+    const gold = this.lockedPayableGold(trader, trade) ?? 0;
     const costs = trade.costs ?? [];
     const bought = trader.bought?.[trade.id] ?? 0;
     const remaining = Math.max(0, trade.maxPerVisit - bought);
     let qty = Math.floor(Math.min(quantity, remaining));
-    if (gold > 0) qty = Math.min(qty, Math.floor(this.resources.getClicks() / gold));
+    if (gold > 0) qty = Math.min(qty, this.unitsAffordable(this.resources.getClicks(), gold, qty));
     costs.forEach((cost) => {
       if (cost.amount > 0) {
         qty = Math.min(qty, Math.floor(this.resources.getResourceAmount(cost.resourceId) / cost.amount));
@@ -206,8 +214,12 @@ export class PrimeStateService {
     unlocked: boolean,
     context: UnlockContext,
     houseBonuses: PrimeHouseBonuses = EMPTY_HOUSE_BONUSES,
-    baseProduction = 0
+    baseProduction = 0,
+    afkRevenuePerSecond = 0
   ): PrimeBoardView {
+    if (Number.isFinite(afkRevenuePerSecond)) {
+      this.afkRevenuePerSecond = Math.max(0, afkRevenuePerSecond);
+    }
     this.tick(now, biome, unlocked, houseBonuses, baseProduction);
     const liveContext = this.withRespect(context);
     const flat = this.flatBonus();
@@ -279,6 +291,7 @@ export class PrimeStateService {
           dialogue: typeof trader.dialogue === 'string' ? trader.dialogue : '',
           endsAt: trader.endsAt,
           bought: this.normalizeBought(trader.bought),
+          goldCosts: this.normalizeGoldCosts(trader.goldCosts),
         }))
       : [];
     this.nextInstanceId = this.traders.reduce((max, trader) => {
@@ -303,12 +316,23 @@ export class PrimeStateService {
     }
   }
 
-  forceSpawnTrader(now: number, bonuses: PrimeHouseBonuses = EMPTY_HOUSE_BONUSES): boolean {
+  getPresentMerchantIds(now: number): string[] {
+    return this.traders.filter((trader) => trader.endsAt > now).map((trader) => trader.merchantId);
+  }
+
+  forceSpawnTrader(
+    now: number,
+    bonuses: PrimeHouseBonuses = EMPTY_HOUSE_BONUSES,
+    merchantId?: string
+  ): boolean {
     this.lastNow = now;
     const used = new Set(this.traders.filter((trader) => trader.endsAt > now).map((trader) => trader.merchantId));
     const available = PRIME_MERCHANTS.filter((merchant) => !used.has(merchant.id));
     if (available.length === 0) return false;
-    const merchant = available[Math.floor(Math.random() * available.length)];
+    const merchant = merchantId
+      ? available.find((entry) => entry.id === merchantId)
+      : available[Math.floor(Math.random() * available.length)];
+    if (!merchant) return false;
     const dialogue = merchant.dialogues[Math.floor(Math.random() * merchant.dialogues.length)] ?? '';
     this.traders = this.traders.filter((trader) => trader.endsAt > now);
     this.traders.push({
@@ -412,9 +436,7 @@ export class PrimeStateService {
         .filter((trade) => trade.merchantId === trader.merchantId)
         .map((trade) => {
           const locked = trade.unlockMethod != null && !trade.unlockMethod.isUnlocked(context);
-          const discounted = trade.goldCost != null
-            ? discountedGoldCost(trade.goldCost, this.discountBonus())
-            : undefined;
+          const payable = this.lockedPayableGold(trader, trade);
           const costs = (trade.costs ?? []).map((cost) => ({
             resourceId: cost.resourceId,
             name: this.resourceName(cost.resourceId),
@@ -431,14 +453,14 @@ export class PrimeStateService {
           const essenceReward = trade.essenceReward ?? 0;
           const bought = trader.bought?.[trade.id] ?? 0;
           const remaining = Math.max(0, trade.maxPerVisit - bought);
-          const goldOk = discounted == null || this.resources.getClicks() >= discounted;
+          const goldOk = payable == null || this.canAffordClicks(payable);
           const resourcesOk = costs.every((cost) => cost.owned >= cost.amount);
           return {
             id: trade.id,
             name: trade.name,
             description: trade.description,
-            goldCost: trade.goldCost,
-            discountedGoldCost: discounted,
+            goldCost: payable,
+            discountedGoldCost: payable,
             costs,
             resourceRewards,
             goldReward,
@@ -469,6 +491,60 @@ export class PrimeStateService {
 
   private resourceName(resourceId: string): string {
     return RESOURCE_DEFINITIONS.find((resource) => resource.id === resourceId)?.name ?? resourceId;
+  }
+
+  /** Prix à payer, écrit une seule fois. Le revenu AFK suivant ne le modifie plus. */
+  private lockedPayableGold(
+    trader: PrimeTraderData,
+    trade: { id: string; goldCost?: number; goldCostSeconds?: number }
+  ): number | undefined {
+    const hasGold = (trade.goldCostSeconds != null && trade.goldCostSeconds > 0) || trade.goldCost != null;
+    if (!hasGold) return undefined;
+    const existing = trader.goldCosts?.[trade.id];
+    if (existing != null && Number.isFinite(existing) && existing > 0) return existing;
+    const listed = primeGoldCost(trade, this.afkRevenuePerSecond);
+    if (listed == null || !Number.isFinite(listed)) return undefined;
+    const payable = discountedGoldCost(listed, this.discountBonus());
+    const waitingForRevenue = (trade.goldCostSeconds ?? 0) > 0 && this.afkRevenuePerSecond <= 0;
+    if (!waitingForRevenue) {
+      trader.goldCosts = { ...(trader.goldCosts ?? {}), [trade.id]: payable };
+    }
+    return payable;
+  }
+
+  private canAffordClicks(price: number): boolean {
+    const clicks = this.resources.getClicks();
+    if (!Number.isFinite(clicks) || !Number.isFinite(price)) return false;
+    const tolerance = Math.max(0.001, Math.abs(price) * 1e-9);
+    return clicks + tolerance >= price;
+  }
+
+  /** Nombre d'unités achetables malgré l'imprécision des très grands nombres. */
+  private unitsAffordable(available: number, unitPrice: number, maxQty: number): number {
+    if (maxQty < 1 || !(unitPrice > 0) || !Number.isFinite(unitPrice) || !Number.isFinite(available)) {
+      return 0;
+    }
+    const tolerance = Math.max(unitPrice, Math.abs(available)) * 1e-9;
+    if (available + tolerance < unitPrice) return 0;
+    const ratio = available / unitPrice;
+    let qty = Number.isFinite(ratio) ? Math.floor(ratio + 1e-9) : 1;
+    if (qty < 1) qty = 1;
+    qty = Math.min(maxQty, qty);
+    while (qty > 1 && unitPrice * qty > available + Math.max(unitPrice * qty, available) * 1e-9) {
+      qty -= 1;
+    }
+    return qty;
+  }
+
+  private normalizeGoldCosts(costs: Record<string, number> | undefined): Record<string, number> | undefined {
+    if (!costs) return undefined;
+    const next: Record<string, number> = {};
+    Object.entries(costs).forEach(([id, value]) => {
+      if (PRIME_TRADES.some((trade) => trade.id === id) && Number.isFinite(value) && value > 0) {
+        next[id] = value;
+      }
+    });
+    return Object.keys(next).length > 0 ? next : undefined;
   }
 
   private normalizeBought(bought: Record<string, number> | undefined): Record<string, number> {

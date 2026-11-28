@@ -42,7 +42,7 @@
           <span>Apparition <b>{{ formatPercent(game.essenceShopStats?.spawnRate || 1) }}</b></span>
           <span>PV <b>{{ formatPercent(game.essenceShopStats?.hp || 1) }}</b></span>
           <span>Temps <b>{{ formatPercent(game.essenceShopStats?.time || 1) }}</b></span>
-          <span>Essence <b>{{ formatPercent(game.essenceShopStats?.essence || 1) }}</b></span>
+          <span>Essence <b>{{ formatPercent(game.essenceShopStats?.essence || 1) }}</b>@if (game.essenceShopStats?.flatEssence) { <b> +{{ game.essenceShopStats?.flatEssence }}</b> }</span>
         </div>
         <div class="essence-shop-list">
           @for (entry of essenceShopItemsWithIndex; track trackByEssenceShopEntry($index, entry)) {
@@ -61,31 +61,31 @@
         <div class="planned-combat-panel__header">
           <div>
             <h2>Aventures</h2>
-            <p>Choisis un biome pour changer les monstres du mode normal. Chaque ennemi a des PV fixes.</p>
+            <p>Choisis une zone pour changer les monstres du mode normal. Chaque ennemi d'aventure a des PV fixes.</p>
           </div>
         </div>
-        <nav class="quest-biomes" aria-label="Choisir un biome">
-          @for (biome of monsterBiomes; track biome) {
+        <nav class="quest-biomes" aria-label="Choisir une zone">
+          @for (zone of monsterZones; track zone.id) {
             <button
               type="button"
-              [disabled]="!isBiomeUnlocked(biome.id)"
-              [class.quest-biomes__item--active]="game.selectedBiome === biome.id"
-              [attr.aria-pressed]="game.selectedBiome === biome.id"
-              (click)="setSelectedBiome(biome.id)">
-              {{ biome.name }}
-              @if (biome.levelCount) {
-                <span>({{ getCompletedBiomeLevels(biome.id) }}/{{ biome.levelCount }})</span>
+              [disabled]="!isZoneUnlocked(zone.id)"
+              [class.quest-biomes__item--active]="game.selectedZone === zone.id"
+              [attr.aria-pressed]="game.selectedZone === zone.id"
+              (click)="setSelectedZone(zone.id)">
+              {{ zone.name }}
+              @if (zone.levelCount && zone.hasPlannedCombats) {
+                <span>({{ getCompletedBiomeLevels(zone.biome) }}/{{ zone.levelCount }})</span>
               }
-              @if (!isBiomeUnlocked(biome.id)) {
+              @if (!isZoneUnlocked(zone.id)) {
                 <span> · Verrouillé</span>
               }
             </button>
           }
         </nav>
-        <p class="quest-biome-description">{{ selectedBiomeDescription }}</p>
-        @if (plannedCombatsForSelectedBiome.length > 0) {
+        <p class="quest-biome-description">{{ selectedZoneDescription }}</p>
+        @if (plannedCombatsForSelectedZone.length > 0) {
           <div class="planned-combat-list">
-            @for (combat of plannedCombatsForSelectedBiome; track trackByPlannedCombat($index, combat)) {
+            @for (combat of plannedCombatsForSelectedZone; track trackByPlannedCombat($index, combat)) {
               <article class="planned-combat">
                 <div class="planned-combat__heading">
                   <strong>Palier {{ combat.level }} · {{ combat.name }}</strong>
@@ -149,7 +149,7 @@
                     </div>
                   }
                 </div>
-                <button type="button" [disabled]="!combat.unlocked || !!game.currentMonster || combat.cooldownRemainingSeconds > 0" (click)="startPlannedCombat(combat.id)">
+                <button type="button" [disabled]="!combat.unlocked || combat.cooldownRemainingSeconds > 0" (click)="startPlannedCombat(combat.id)">
                   {{ game.currentMonster ? 'Combat en cours' : (combat.cooldownRemainingSeconds > 0 ? 'En recharge...' : 'Lancer le combat') }}
                 </button>
                 @if (combat.trapEncounter && combat.wins >= combat.trapEncounter.unlockWins) {
@@ -165,7 +165,7 @@
           </div>
         } @else {
           <p class="planned-combat-empty">
-            Aucun palier n’est encore défini pour ce biome. Les combats de la plage et de la mine sont à venir.
+            Cette zone n'a pas d'aventures. Les monstres y apparaissent en rencontre.
           </p>
         }
       </section>
@@ -257,7 +257,7 @@
               <p>Gain : +{{ offer.gain }} respect ({{ offer.gainLabel }}).
                 <br> Fuite : -{{ offer.loss }}.</p>
                 <p>Récompense : {{ offer.rewardLabel }}</p>
-                <button type="button" [disabled]="!!game.currentMonster" (click)="startPrime(offer.id)">Accepter la prime</button>
+                <button type="button" (click)="startPrime(offer.id)">Accepter la prime</button>
               </div>
             </article>
           }
@@ -326,8 +326,11 @@
                     <span>
                       {{ trade.costs.length
                       ? 'Coût : ' + formatResourceValue(trade.costs[0].amount) + ' ' + getResourceName(trade.costs[0].resourceId) + ' (' + formatResourceValue(getResourceAmount(trade.costs[0].resourceId)) + ')'
-                      : trade.goldCost != null ? 'Coût : ' + formatResourceValue(trade.goldCost) + ' or' : 'Aucun coût' }}
+                      : trade.discountedGoldCost != null ? 'Coût : ' + formatResourceValue(trade.discountedGoldCost) + ' or' : 'Aucun coût' }}
                     </span>
+                    @if (trade.lockedReason) {
+                      <span>Verrouillé : {{ trade.lockedReason }}</span>
+                    }
                     <button
                       type="button"
                       class="trader-shop__button"
@@ -496,10 +499,10 @@
           }
           <!-- <button type="button" data-feature="garden" [class.desktop-section-rail__item--active]="desktopView === 'garden'" title="Jardin" (click)="setDesktopView('garden')">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V9M12 12c-4 0-7-2.5-7-6 4 0 7 2.5 7 6ZM12 15c4 0 7-2.5 7-6-4 0-7 2.5-7 6Z"/></svg><span>Jardin</span>
-          </button>
+          </button> -->
           <button type="button" data-feature="breeding" [class.desktop-section-rail__item--active]="desktopView === 'breeding'" title="Élevage" (click)="setDesktopView('breeding')">
             <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="13" rx="6" ry="7.5"/><path d="M12 5.5c.8-2 2.6-2.8 3.6-1.6 1 1.2-.2 2.6-1.6 3"/></svg><span>Élevage</span>
-          </button> -->
+          </button>
 
           @if (game.missionsUnlocked) {
             <button type="button" data-feature="missions" [class.desktop-section-rail__item--active]="desktopView === 'missions'" title="Missions" (click)="setDesktopView('missions')">
@@ -701,10 +704,93 @@
                 <button type="button" [class.breeding-panel__tab--active]="breedingView === 'eggs'" (click)="breedingView = 'eggs'">Œufs</button>
               </nav>
               @if (breedingView === 'monsters') {
-                <div class="breeding-panel__body" aria-label="Liste des monstres"></div>
+                <div class="breeding-panel__body" aria-label="Liste des monstres">
+                  <nav class="breeding-panel__tabs" aria-label="Filtrer par biome">
+                    <button type="button" [class.breeding-panel__tab--active]="familiarBiome === 'all'" (click)="familiarBiome = 'all'">Tous</button>
+                    <button type="button" [class.breeding-panel__tab--active]="familiarBiome === 'forest'" (click)="familiarBiome = 'forest'">Forêt</button>
+                    <button type="button" [class.breeding-panel__tab--active]="familiarBiome === 'beach'" (click)="familiarBiome = 'beach'">Plage</button>
+                  </nav>
+                  @if (!game.breeding?.unlocked) {
+                    <p>Les œufs se débloquent avec le Fermier au niveau 400.</p>
+                  }
+                  @for (familiar of familiarsForBiome(); track familiar.monsterId) {
+                    <article class="breeding-card">
+                      @if (familiar.imageUrl) {
+                        <img [src]="familiar.imageUrl" [alt]="familiar.name" />
+                      }
+                      <div>
+                        <strong>{{ familiar.name }}</strong>
+                        <span>Niv. {{ familiar.level }}</span>
+                        <p>{{ familiar.damagePerSecond | formatNumber:1 }} dégâts/s dans cette zone</p>
+                        @if (familiar.passiveLabel) {
+                          <p>{{ familiar.passiveLabel }}</p>
+                        }
+                        @if (familiar.canSpawn) {
+                          @if (familiar.canChooseSpawn) {
+                            <select [value]="spawnMonsterChoice" (change)="spawnMonsterChoice = $any($event.target).value">
+                              <option value="">Choisir un monstre</option>
+                              @for (choice of game.breeding?.spawnChoices ?? []; track choice.id) {
+                                <option [value]="choice.id">{{ choice.name }}</option>
+                              }
+                            </select>
+                          }
+                          <button type="button" (click)="spawnFamiliarMonster(familiar.canChooseSpawn)">Faire apparaître</button>
+                        }
+                        @if (familiar.canCallMerchant) {
+                          @if (familiar.canChooseMerchant) {
+                            <select [value]="merchantChoice" (change)="merchantChoice = $any($event.target).value">
+                              <option value="">Choisir un marchand</option>
+                              @for (choice of game.breeding?.merchantChoices ?? []; track choice.id) {
+                                <option [value]="choice.id">{{ choice.name }}</option>
+                              }
+                            </select>
+                          }
+                          <button type="button" (click)="callFamiliarMerchant(familiar.canChooseMerchant)">Appeler un marchand</button>
+                        }
+                      </div>
+                    </article>
+                  }
+                </div>
               }
               @if (breedingView === 'eggs') {
-                <div class="breeding-panel__body" aria-label="Œufs"></div>
+                <div class="breeding-panel__body" aria-label="Œufs">
+                  @if (!game.breeding?.unlocked) {
+                    <p>Les œufs se débloquent avec le Fermier au niveau 400.</p>
+                  } @else {
+                    @if ((game.breeding?.eggs?.length ?? 0) === 0) {
+                      <p>Aucun œuf en réserve. Ils tombent en tuant un monstre, à la loterie, ou dans un coffre.</p>
+                    }
+                    @for (slot of game.breeding?.slots ?? []; track slot.id) {
+                      <article class="breeding-card">
+                        <strong>Emplacement {{ slot.id + 1 }}</strong>
+                        @if (slot.monsterId) {
+                          <p>{{ slot.monsterName }} · {{ slot.clicks | formatNumber:0 }} / {{ slot.hatchClicks | formatNumber:0 }} clics au centre</p>
+                        } @else {
+                          <p>Vide</p>
+                          <select
+                            [value]="eggChoiceBySlot[slot.id] || ''"
+                            (change)="placeEgg(slot.id, $any($event.target).value)"
+                          >                 
+                            <option value="">Choisir un œuf</option>
+                            @for (egg of game.breeding?.eggs ?? []; track egg.resourceId) {
+                              <option [value]="egg.monsterId">{{ egg.name }} × {{ egg.amount | formatNumber:0 }}</option>
+                            }
+                          </select>
+                        }
+                      </article>
+                    }
+                    @if (game.breeding?.nextSlot; as nextSlot) {
+                      <button type="button" [disabled]="!nextSlot.canUnlock" (click)="unlockEggSlot()">
+                        Nouvel emplacement
+                        @if (nextSlot.essence) { · {{ nextSlot.essence | formatNumber:0 }} essence }
+                        @if (nextSlot.tickets) { · {{ nextSlot.tickets | formatNumber:0 }} tickets }
+                      </button>
+                      @if (nextSlot.requirement) {
+                        <p>{{ nextSlot.requirement }}</p>
+                      }
+                    }
+                  }
+                </div>
               }
             </section>
           }

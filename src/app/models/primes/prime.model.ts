@@ -52,6 +52,8 @@ export interface PrimeTraderData {
   endsAt: number;
   /** Achats déjà faits pendant ce passage, par id d'échange. */
   bought?: Record<string, number>;
+  /** Prix en or à payer, figé au moment où il est déterminé, par id d'échange. */
+  goldCosts?: Record<string, number>;
 }
 
 export interface PrimeSaveData {
@@ -71,7 +73,9 @@ export interface PrimeTradeDefinition {
   name: string;
   description: string;
   unlockMethod?: UnlockMethod;
-  /** Prix en or (clics), réduit par le bonus de respect. */
+  /** Prix en secondes de revenu AFK, calculé une seule fois à l'arrivée du marchand. */
+  goldCostSeconds?: number;
+  /** Ancien prix fixe, utilisé seulement sans goldCostSeconds. */
   goldCost?: number;
   costs?: ResourceCost[];
   goldReward?: number;
@@ -166,7 +170,7 @@ export const PRIME_TRADES: PrimeTradeDefinition[] = [
     merchantId: 'terry',
     name: 'Pièges à Bokoboblin',
     description: "Pièges utilsés pour les Bokoboblins, je n'en ai cependant pas encore vu dans ces régions.",
-    goldCost: 50000,
+    goldCostSeconds: 90,
     resourceRewards: [{ resourceId: 'bait', amount: 5 }],
     maxPerVisit: 4,
   },
@@ -175,7 +179,7 @@ export const PRIME_TRADES: PrimeTradeDefinition[] = [
     merchantId: 'terry',
     name: 'Liasse de tickets',
     description: 'Dix tickets. terry ne les sort que pour une réputation déjà solide.',
-    goldCost: 200000,
+    goldCostSeconds: 360,
     resourceRewards: [{ resourceId: 'ticket', amount: 10 }],
     unlockMethod: UnlockMethod.minRespect(40),
     maxPerVisit: 2,
@@ -226,6 +230,17 @@ export function primeRespectLoss(monster: Pick<Monster, 'lootMultiplier'>): numb
 
 export function respectGain(base: number, flatBonus: number, percentBonus: number): number {
   return Math.max(1, Math.floor((base + flatBonus) * (1 + percentBonus)));
+}
+
+/** Or demandé par le marchand : secondes de revenu AFK, ou ancien montant fixe. */
+export function primeGoldCost(
+  trade: Pick<PrimeTradeDefinition, 'goldCost' | 'goldCostSeconds'>,
+  afkPerSecond: number
+): number | undefined {
+  if (trade.goldCostSeconds != null && trade.goldCostSeconds > 0) {
+    return Math.max(1, Math.floor(Math.max(0, afkPerSecond) * trade.goldCostSeconds));
+  }
+  return trade.goldCost;
 }
 
 export function discountedGoldCost(goldCost: number, discount: number): number {

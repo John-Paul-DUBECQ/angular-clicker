@@ -53,7 +53,10 @@ export class ResourcesService {
 
   /** Retourne true si le paiement a été effectué. */
   spendClicks(amount: number, epsilon = 0.001): boolean {
-    if (this.clicks < amount - epsilon) return false;
+    if (!Number.isFinite(amount) || amount < 0) return false;
+    if (amount === 0) return true;
+    const tolerance = Math.max(epsilon, Math.abs(amount) * 1e-9);
+    if (this.clicks + tolerance < amount) return false;
     this.clicks = Math.max(0, this.clicks - amount);
     return true;
   }

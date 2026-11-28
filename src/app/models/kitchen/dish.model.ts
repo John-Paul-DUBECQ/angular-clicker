@@ -1,5 +1,6 @@
 import { ResourceCost } from '../resource';
 import { UnlockMethod } from '../unlocks/unlock-method';
+import { FamiliarPassiveUpgradeType } from '../monsters/monster.model';
 
 /**
  * Effets de plat. Pour en ajouter un :
@@ -19,12 +20,16 @@ export type DishEffectKind =
   | 'essence-drop'
   | 'resource-drop'
   | 'ticket-reward'
-  | 'adventure-cooldown';
+  | 'adventure-cooldown'
+  | 'familiar-upgrade';
 
 export interface DishEffect {
   kind: DishEffectKind;
   /** Valeur de base, avant les bonus de shop et de maison. */
   baseValue: number;
+  /** Passif de familier visé quand kind vaut familiar-upgrade. */
+  upgradeId?: string;
+  upgradeType?: FamiliarPassiveUpgradeType;
 }
 
 export interface DishDefinition {
@@ -45,7 +50,7 @@ export function dishUpgradeId(dishId: string): string {
 }
 
 /** Chaque effet de plat correspond à une seule propriété de `KitchenModifiers`. */
-export const DISH_EFFECT_MODIFIER: Record<DishEffectKind, keyof KitchenModifiers> = {
+export const DISH_EFFECT_MODIFIER: Partial<Record<DishEffectKind, keyof KitchenModifiers>> = {
   'monster-spawn-rate': 'monsterSpawnRateMultiplier',
   'vessel-spawn-rate': 'vesselSpawnRateMultiplier',
   'damage-multiplier': 'damageMultiplier',
@@ -147,6 +152,8 @@ export function applyDishEffect(target: KitchenModifiers, kind: DishEffectKind, 
         target.adventureCooldownFactor - value
       );
       return;
+    case 'familiar-upgrade':
+      return;
   }
 }
 
@@ -172,6 +179,8 @@ export function describeDishEffect(kind: DishEffectKind, value: number): string 
       return `Tickets de mission +${formatPercent(value)}`;
     case 'adventure-cooldown':
       return `Recharge des aventures et des pièges −${formatPercent(value)}`;
+    case 'familiar-upgrade':
+      return `Passif de familier +${formatAmount(value)}`;
   }
 }
 

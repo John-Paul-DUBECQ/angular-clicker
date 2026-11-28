@@ -8,7 +8,8 @@ import { EssenceShopItem } from "../essence-shop-item";
 import { House } from "../house";
 import { ResourceStock } from "../resource";
 import type { PlannedCombatView } from "../monsters/planned-combat.model";
-import type { MonsterBiomeId } from "../monsters/monster-biome.model";
+import type { MonsterBiomeId, MonsterZoneId } from "../monsters/monster-biome.model";
+import type { BreedingView } from "../monsters/familiar.model";
 import type { MissionSlotView } from "../missions/mission.model";
 import type { ResourceTradeView } from "../resource-trade";
 import type { LotteryView } from "../monsters/lottery.model";
@@ -62,7 +63,10 @@ export class Game {
     monsterUnlocked?: boolean;
     explorerUnlocked?: boolean;
     selectedBiome?: MonsterBiomeId;
+    selectedZone?: MonsterZoneId;
     unlockedBiomes?: Record<MonsterBiomeId, boolean>;
+    unlockedZones?: Record<MonsterZoneId, boolean>;
+    breeding?: BreedingView;
     /** Monstre actuel à la place du clicker (PV, temps restant). */
     currentMonster?: CurrentMonsterView | null;
     /** Nombre de monstres en attente derrière le monstre actuel. */
@@ -74,7 +78,7 @@ export class Game {
     /** Shop d'essences disponible après le déblocage de l'Architecte. */
     essenceShopUnlocked?: boolean;
     essenceShopItems?: EssenceShopItem[];
-    essenceShopStats?: { spawnRate: number; essence: number; hp: number; time: number };
+    essenceShopStats?: { spawnRate: number; essence: number; hp: number; time: number; flatEssence: number };
     /** Maisons passives débloquées avec le shop d'essences. */
     houses?: House[];
     /** Onglet Maisons débloqué au niveau 100 du Fermier. */

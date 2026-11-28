@@ -1,5 +1,6 @@
 import { UnlockMethod } from './unlocks/unlock-method';
 import { KitchenModifiers } from './kitchen/dish.model';
+import { FamiliarPassiveUpgradeType } from './monsters/monster.model';
 
 export interface House {
   id: string;
@@ -39,5 +40,11 @@ export interface House {
     modifier?: keyof KitchenModifiers;
     bonusPerLevel?: number;
     durationPerLevel?: number;
+  };
+  /** Ajoute `bonusPerLevel` × niveau au passif de familier visé. */
+  familiarUpgrade?: {
+    upgradeId: string;
+    type: FamiliarPassiveUpgradeType;
+    bonusPerLevel: number;
   };
 }

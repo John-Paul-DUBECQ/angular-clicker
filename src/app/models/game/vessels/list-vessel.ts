@@ -1,9 +1,11 @@
 import { Vessel } from './vessel.model';
 import { listMonster } from '../../monsters/list-monster';
+import { UnlockMethod } from '../../unlocks/unlock-method';
+import { VESSEL_WORKER_INDEX } from '../../unlocks/vessel';
 
 export const listVessel: Vessel[] = [
   {
-    id: 'vessel-clicks',
+    id: 'vessel-1',
     name: 'Cargo',
     description: 'Clique pour recevoir un bonus d\'or.',
     imageUrl: 'assets/img/Machine/Ship1.png',
@@ -15,10 +17,9 @@ export const listVessel: Vessel[] = [
     resourceReward: [{ resourceId: 'cargo-scrap', amount: 2 }],
     probabilityToSpawnMonster: 0.1,
     monster: listMonster[0],
-    acteUnlocked: 1,
-  },
-  {
-    id: 'vessel-buff',
+    unlockMethod: UnlockMethod.workerLevel(VESSEL_WORKER_INDEX, 1),
+  },{
+    id: 'vessel-2',
     name: 'Vaisseau de guerre',
     description: 'Clique pour dégâts x2 pendant 30 secondes.',
     imageUrl: 'assets/img/Machine/Ship2.png',
@@ -30,10 +31,9 @@ export const listVessel: Vessel[] = [
     resourceReward: [{ resourceId: 'warship-cell', amount: 1 }],
     probabilityToSpawnMonster: 0.1,
     monster: listMonster[0],
-    acteUnlocked: 1,
-  },
-  {
-    id: 'vessel-mob',
+    unlockMethod: UnlockMethod.workerLevel(VESSEL_WORKER_INDEX, 1),
+  },{
+    id: 'vessel-3',
     name: 'Chasseur',
     description: 'Clique pour faire apparaître un monstre immédiatement.',
     imageUrl: 'assets/img/Machine/Ship3.png',
@@ -44,6 +44,48 @@ export const listVessel: Vessel[] = [
     resourceReward: [{ resourceId: 'hunter-beacon', amount: 1 }],
     monster: listMonster[0],
     probabilityToSpawnMonster: 1,
-    acteUnlocked: 1,
+    unlockMethod: UnlockMethod.workerLevel(VESSEL_WORKER_INDEX, 1),
+  },{
+    id: 'vessel-4',
+    name: 'Vaisseau de pêche',
+    description: 'Clique pour faire apparaître un monstre immédiatement.',
+    imageUrl: 'assets/img/Machine/ship4.png',
+    doesAppearInGame: true,
+    probabilityToSpawn: 15,
+    speed: 10,
+    rewardType: 'spawnMonster',
+    rewardValue: 15,
+    resourceReward: [{ resourceId: 'hunter-beacon', amount: 1 }],
+    monster: listMonster[0],
+    probabilityToSpawnMonster: 0.1,
+    unlockMethod: UnlockMethod.workerLevel(VESSEL_WORKER_INDEX, 8),
+  },{
+    id: 'vessel-5',
+    name: 'Vaisseau de transport',
+    description: 'Clique pour faire apparaître un monstre immédiatement.',
+    imageUrl: 'assets/img/Machine/ship5.png',
+    doesAppearInGame: true,
+    probabilityToSpawn: 15,
+    speed: 15,
+    rewardType: 'spawnMonster',
+    rewardValue: 20,
+    resourceReward: [{ resourceId: 'warship-cell', amount: 2 }],
+    monster: listMonster[0],
+    probabilityToSpawnMonster: 0.5,
+    unlockMethod: UnlockMethod.workerLevel(VESSEL_WORKER_INDEX, 15),
+  },{
+    id: 'vessel-6',
+    name: 'Cargobot',
+    description: 'Clique pour faire apparaître un monstre immédiatement.',
+    imageUrl: 'assets/img/Machine/Whale.png',
+    doesAppearInGame: true,
+    probabilityToSpawn: 15,
+    speed: 4,
+    rewardType: 'spawnMonster',
+    rewardValue: 25,
+    resourceReward: [{ resourceId: 'cargo-scrap', amount: 3 }],
+    monster: listMonster[0],
+    probabilityToSpawnMonster: 0.3,
+    unlockMethod: UnlockMethod.workerLevel(VESSEL_WORKER_INDEX, 25),
   },
 ];

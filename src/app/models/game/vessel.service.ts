@@ -12,6 +12,7 @@ import { HouseStateService } from './house-state.service';
 import { ShopStateService } from './shop-state.service';
 import { MissionStateService } from './mission-state.service';
 import { KitchenStateService } from '../kitchen/kitchen-state.service';
+import { UnlockContext } from '../unlocks/unlock-method';
 
 const VESSEL_SPAWN_INTERVAL_MS_MIN = 50000;
 const VESSEL_SPAWN_INTERVAL_MS_MAX = 140000;
@@ -53,6 +54,8 @@ export class VesselService {
   private nextSpawnAt = Date.now() + 5000;
   private nextInstanceId = 0;
   private scheduledVesselRushes: ScheduledVesselRush[] = [];
+  private lastWorkers: WorkerAutoData[] = [];
+  private lastWorkersAvailable: WorkerAutoData[] = [];
 
   constructor(
     private resources: ResourcesService,
@@ -68,6 +71,8 @@ export class VesselService {
 
   /** Tick : retirer les vaisseaux sortis (position = temps), en faire spawn si débloqué. */
   tick(workers: WorkerAutoData[], workersAvailable: WorkerAutoData[]): void {
+    this.lastWorkers = workers;
+    this.lastWorkersAvailable = workersAvailable;
     const now = Date.now();
 
     this.processVesselRushes(now);
@@ -93,10 +98,11 @@ export class VesselService {
   }
 
   private spawnVessel(): void {
-    const totalWeight = listVessel.reduce((s, v) => s + (v.probabilityToSpawn ?? 1), 0);
+    const eligible = this.eligibleVessels();
+    const totalWeight = eligible.reduce((s, v) => s + (v.probabilityToSpawn ?? 1), 0);
     if (totalWeight <= 0) return;
     let r = Math.random() * totalWeight;
-    for (const v of listVessel) {
+    for (const v of eligible) {
       const w = v.probabilityToSpawn ?? 1;
       if (r < w) {
         const now = Date.now();
@@ -165,6 +171,8 @@ export class VesselService {
     resources.forEach((reward) => this.resources.addResource(reward.resourceId, reward.amount));
     const notification: { gold?: number; resources: typeof resources; message?: string } = { resources };
     switch (v.rewardType) {
+      case null:
+        break;
       case 'clicks': {
         const base = this.workerState.getBaseProductionPerSecond();
         const mult = 0.65 + Math.random() * 0.7;
@@ -211,6 +219,19 @@ export class VesselService {
         topPercent: a.topPercent,
       };
     });
+  }
+
+  private eligibleVessels(): Vessel[] {
+    const context: UnlockContext = {
+      clicks: 0,
+      getWorkerLevel: (workerIndex) => {
+        const worker = this.lastWorkersAvailable[workerIndex];
+        return worker && this.lastWorkers.includes(worker) ? worker.level : null;
+      },
+    };
+    return listVessel.filter((vessel) =>
+      vessel.doesAppearInGame && (vessel.unlockMethod?.isUnlocked(context) ?? true)
+    );
   }
 
   private getVesselSpeed(vessel: Vessel): number {

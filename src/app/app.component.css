@@ -221,8 +221,8 @@
   pointer-events: auto;
   position: absolute;
   left: 0;
-  width: 80px;
-  height: 80px;
+  width: 120px;
+  height: 120px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1321,6 +1321,59 @@
 
 .breeding-panel__body {
   min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.breeding-card {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px;
+  border: 1px solid #3d4d62;
+  border-radius: 6px;
+  background: #243140;
+}
+
+.breeding-card img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+
+.breeding-card p,
+.breeding-card span {
+  margin: 0 0 4px;
+  font-size: 0.75rem;
+}
+
+.breeding-card strong {
+  margin-right: 8px;
+}
+
+.breeding-card select,
+.breeding-card button,
+.breeding-eggs button,
+.breeding-panel__body > button {
+  margin: 4px 6px 0 0;
+  border: 1px solid #3d4d62;
+  background: #1b222b;
+  color: #d5dde6;
+  cursor: pointer;
+  font-size: 0.72rem;
+}
+
+.breeding-eggs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.breeding-card--selected {
+  border-color: var(--feature-breeding, #8fd18a);
+  color: #eaf6ff;
 }
 
 .kitchen-buff-bar {

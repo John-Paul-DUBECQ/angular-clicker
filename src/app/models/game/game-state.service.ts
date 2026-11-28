@@ -25,7 +25,10 @@ import { EssenceShopStateService } from './essence-shop-state.service';
 import { HouseStateService } from './house-state.service';
 import { listMonster } from '../monsters/list-monster';
 import { Monster } from '../monsters/monster.model';
-import { isMonsterBiomeId, MonsterBiomeId } from '../monsters/monster-biome.model';
+import { isMonsterBiomeId, isMonsterZoneId, MonsterBiomeId, MonsterZoneId } from '../monsters/monster-biome.model';
+import { FamiliarStateService } from './familiar-state.service';
+import { FamiliarSaveData } from '../monsters/familiar.model';
+import { PRIME_MERCHANTS } from '../primes/prime.model';
 import { isExplorerUnlocked } from '../unlocks/explorer-unlock';
 import { HOUSE_LEVEL_REQUIRED } from '../unlocks/house-unlock';
 import { MissionSaveData } from '../missions/mission.model';
@@ -92,6 +95,8 @@ export interface SaveData {
   plannedCombatWins?: Record<string, number>;
   plannedCombatCooldownEnds?: Record<string, number>;
   selectedBiome?: MonsterBiomeId;
+  selectedZone?: MonsterZoneId;
+  familiars?: FamiliarSaveData;
   lotteryLastActivation?: number;
   lotteryUnlockNotified?: boolean;
   navigationNotificationState?: NavigationNotificationState;
@@ -142,7 +147,8 @@ export class GameStateService {
     private missionState: MissionStateService,
     private monsterRewardNotify: MonsterRewardNotificationService,
     private kitchen: KitchenStateService,
-    private primeState: PrimeStateService
+    private primeState: PrimeStateService,
+    private familiarState: FamiliarStateService
   ) {
     this.monsterState.setNowProvider(() => (this.catchingUp ? this.simulatedNow : Date.now()));
     this.startTickLoop();
@@ -157,6 +163,24 @@ export class GameStateService {
     return this.powerState.getDamageMultiplier() * this.kitchen.getModifiers().damageMultiplier;
   }
 
+  /** Or gagné par seconde hors combat : c'est le revenu AFK affiché. */
+  private afkGoldPerSecond(): number {
+    const workers = this.workerState.getWorkers();
+    const workersAvailable = this.workerState.getWorkersAvailable();
+    const damageMult = this.getDamageMultiplier();
+    const streakMult = this.streakState.getMultiplier(workers, workersAvailable);
+    const solarBonuses = this.houseState.getSolarBonuses();
+    const baseAutoPerSecond =
+      this.workerState.calculateClicksPerSecond(this.getShopMult) * damageMult;
+    const baseClickValue =
+      this.workerState.getCurrentClickValue(this.getShopMult) * damageMult;
+    const solarAutoPerSecond = baseAutoPerSecond * solarBonuses.autoDamageMultiplier;
+    const solarExchange = this.houseState.getSolarDamageExchange(baseClickValue, solarAutoPerSecond);
+    return (baseAutoPerSecond + solarExchange.autoDamageBonus)
+      * solarBonuses.autoDamageMultiplier
+      * streakMult;
+  }
+
   private getKitchenSaveData(): KitchenSaveData {
     return this.kitchen.getSaveData();
   }
@@ -168,6 +192,7 @@ export class GameStateService {
       getWorkerLevel: (workerIndex) => this.workerState.getWorkerLevel(workerIndex),
       getPlannedCombatWins: (combatId) => this.monsterState.getPlannedCombatWinCount(combatId),
       getRespect: () => this.primeState.getRespect(),
+      getFamiliarLevel: (monsterId) => this.familiarState.getLevel(monsterId),
     };
   }
 
@@ -237,9 +262,21 @@ export class GameStateService {
       ((baseAutoPerSecond + solarExchange.autoDamageBonus)
         * solarBonuses.autoDamageMultiplier
         * streakMult) / TICKS_PER_SECOND;
+    const zoneBiome = this.monsterState.getSelectedBiome();
+    const playerDamageMultiplier = this.familiarState.getPlayerDamageMultiplier(zoneBiome);
+    const petPerTick = this.familiarState.getPetDamagePerSecond(zoneBiome) / TICKS_PER_SECOND;
     let monsterDied = false;
     if (this.monsterState.hasCurrentMonster()) {
-      monsterDied = this.monsterState.dealDamage(autoPerTick, workers, workersAvailable, this.getShopMult, 'afk');
+      monsterDied = this.monsterState.dealDamage(
+        autoPerTick * playerDamageMultiplier,
+        workers,
+        workersAvailable,
+        this.getShopMult,
+        'afk'
+      );
+      if (!monsterDied && petPerTick > 0) {
+        monsterDied = this.monsterState.dealDamage(petPerTick, workers, workersAvailable, this.getShopMult, 'pet');
+      }
     } else {
       this.resources.addClicks(autoPerTick);
     }
@@ -387,7 +424,9 @@ export class GameStateService {
       monsterUnlocked: this.monsterState.isMonsterUnlocked(workers, workersAvailable),
       explorerUnlocked: isExplorerUnlocked(workers, workersAvailable),
       selectedBiome: this.monsterState.getSelectedBiome(),
+      selectedZone: this.monsterState.getSelectedZone(),
       unlockedBiomes: this.monsterState.getUnlockedBiomes(),
+      unlockedZones: this.monsterState.getUnlockedZones(),
       currentMonster: this.monsterState.getCurrentMonsterView(workers, workersAvailable),
       queuedMonsterCount: this.monsterState.getQueuedMonsterCount(),
       encounterMeterPercent: this.monsterState.getEncounterMeterPercent(),
@@ -417,7 +456,8 @@ export class GameStateService {
         this.isPrimeBoardUnlocked(),
         this.getUnlockContext(),
         this.houseState.getPrimeHouseBonuses(),
-        this.workerState.getBaseProductionPerSecond()
+        this.workerState.getBaseProductionPerSecond(),
+        this.afkGoldPerSecond()
       ),
       resourceTrades: this.getResourceTradesView(),
       lottery: this.lotteryState.getView(this.getUnlockContext(), this.monsterState.getSelectedBiome()),
@@ -432,11 +472,23 @@ export class GameStateService {
       showDamageNumbers: this.showDamageNumbers,
       showCriticalHitNumbers: this.showCriticalHitNumbers,
       featureColors: this.featureColors,
+      breeding: this.familiarState.getView(
+        this.monsterState.getSelectedBiome(),
+        this.getUnlockContext(),
+        this.monsterState.getEligibleMonsters(workers, workersAvailable).map((monster) => ({
+          id: monster.id,
+          name: monster.name,
+        })),
+        PRIME_MERCHANTS
+          .filter((merchant) => !this.primeState.getPresentMerchantIds(this.primeNow()).includes(merchant.id))
+          .map((merchant) => ({ id: merchant.id, name: merchant.name }))
+      ),
     };
   }
 
   click(valueMultiplier = 1, clientX?: number, clientY?: number): void {
     this.resources.incrementTotalManualClicks();
+    if (this.familiarState.advanceIncubation()) this.saveToLocalStorage();
     const workers = this.workerState.getWorkers();
     const workersAvailable = this.workerState.getWorkersAvailable();
     const damageMultiplier = this.getDamageMultiplier();
@@ -489,12 +541,15 @@ export class GameStateService {
 
     if (this.monsterState.isMonsterUnlocked(workers, workersAvailable) && this.monsterState.hasCurrentMonster()) {
       const damage = value * valueMultiplier;
+      const zoneDamage = damage * this.familiarState.getPlayerDamageMultiplier(
+        this.monsterState.getSelectedBiome()
+      );
       if (criticalHit) {
-        if (this.showCriticalHitNumbers) this.showCriticalHit(damage, clientX, clientY);
+        if (this.showCriticalHitNumbers) this.showCriticalHit(zoneDamage, clientX, clientY);
       } else if (this.showDamageNumbers) {
-        this.showDamage(damage, clientX, clientY);
+        this.showDamage(zoneDamage, clientX, clientY);
       }
-      if (this.monsterState.dealDamage(damage, workers, workersAvailable, this.getShopMult, 'click')) {
+      if (this.monsterState.dealDamage(zoneDamage, workers, workersAvailable, this.getShopMult, 'click')) {
         this.saveToLocalStorage();
       }
       this.resources.addManaOnClick(0.5 + solarBonuses.manaPerClickBonus);
@@ -648,10 +703,17 @@ export class GameStateService {
   }
 
   canBuyEssenceShopItem(itemIndex: number): boolean {
-    return this.essenceShopState.canBuyItem(itemIndex);
+    return this.isEssenceShopItemUnlocked(itemIndex) && this.essenceShopState.canBuyItem(itemIndex);
+  }
+
+  isEssenceShopItemUnlocked(itemIndex: number): boolean {
+    const item = this.essenceShopState.getItems()[itemIndex];
+    if (!item) return false;
+    return item.unlockMethod?.isUnlocked(this.getUnlockContext()) ?? true;
   }
 
   buyEssenceShopItem(itemIndex: number): boolean {
+    if (!this.canBuyEssenceShopItem(itemIndex)) return false;
     return this.essenceShopState.buy(itemIndex);
   }
 
@@ -675,12 +737,19 @@ export class GameStateService {
     if (!offer || !this.isPrimeBoardUnlocked()) return false;
     const monster = listMonster.find((entry) => entry.id === offer.monsterId);
     if (!monster) return false;
-    const seconds = this.primeState.getFightDurationSeconds(offerId);
-    const hp = Math.max(1, Math.floor(
-      this.workerState.getBaseProductionPerSecond()
-      * offer.hpPerSecond
-      * seconds
-    ));
+    const rolledSeconds = this.primeState.getFightDurationSeconds(offerId);
+    if (rolledSeconds <= 0) return false;
+    const shopStats = this.essenceShopState.getStats();
+    const seconds = Math.max(1, Math.floor(rolledSeconds * shopStats.time));
+    const production = this.workerState.calculateClicksPerSecond(this.getShopMult);
+    const coefficient = this.monsterState.primeHpCoefficient(offer.hpPerSecond) * shopStats.hp;
+    const hp = this.monsterState.encounterHp(
+      production,
+      rolledSeconds,
+      coefficient,
+      monster.lootMultiplier ?? 1,
+      monster.difficulty ?? 1
+    );
     const started = this.monsterState.startPrime(monster, seconds, hp)
       && this.primeState.beginFight(offerId);
     if (started) this.saveToLocalStorage();
@@ -1000,6 +1069,66 @@ export class GameStateService {
     return true;
   }
 
+  setSelectedZone(zone: MonsterZoneId): boolean {
+    const workers = this.workerState.getWorkers();
+    const workersAvailable = this.workerState.getWorkersAvailable();
+    if (
+      !isMonsterZoneId(zone)
+      || !isExplorerUnlocked(workers, workersAvailable)
+      || !this.monsterState.isZoneUnlocked(zone)
+    ) return false;
+    this.monsterState.setSelectedZone(zone);
+    this.saveToLocalStorage();
+    return true;
+  }
+
+  placeEgg(slotId: number, monsterId: string): boolean {
+    const placed = this.familiarState.placeEgg(slotId, monsterId, this.getUnlockContext());
+    if (placed) this.saveToLocalStorage();
+    return placed;
+  }
+
+  clickEgg(slotId: number): boolean {
+    const before = this.familiarState.getSaveData().incubations.find((slot) => slot.slotId === slotId)?.clicks;
+    const hatched = this.familiarState.clickEgg(slotId);
+    const after = this.familiarState.getSaveData().incubations.find((slot) => slot.slotId === slotId)?.clicks;
+    if (hatched || after !== before) this.saveToLocalStorage();
+    return hatched;
+  }
+
+  unlockEggSlot(): boolean {
+    const unlocked = this.familiarState.unlockNextSlot(this.getUnlockContext());
+    if (unlocked) this.saveToLocalStorage();
+    return unlocked;
+  }
+
+  spawnFamiliarMonster(monsterId?: string): boolean {
+    if (!this.familiarState.ownsPassive('spawn-monster')) return false;
+    const choose = this.familiarState.canChoose('spawn-monster');
+    if (choose && !monsterId) return false;
+    const spawned = this.monsterState.spawnChosenMonster(
+      choose ? monsterId : undefined,
+      this.workerState.getWorkers(),
+      this.workerState.getWorkersAvailable(),
+      this.getShopMult
+    );
+    if (spawned) this.saveToLocalStorage();
+    return spawned;
+  }
+
+  callFamiliarMerchant(merchantId?: string): boolean {
+    if (!this.familiarState.ownsPassive('call-merchant')) return false;
+    const choose = this.familiarState.canChoose('call-merchant');
+    if (choose && !merchantId) return false;
+    const spawned = this.primeState.forceSpawnTrader(
+      this.primeNow(),
+      this.houseState.getPrimeHouseBonuses(),
+      choose ? merchantId : undefined
+    );
+    if (spawned) this.saveToLocalStorage();
+    return spawned;
+  }
+
   activateLottery(): ResourceReward[] | null {
     const rewards = this.lotteryState.tryActivate(
       this.getUnlockContext(),
@@ -1093,6 +1222,8 @@ export class GameStateService {
         plannedCombatWins: this.monsterState.getPlannedCombatWins(),
         plannedCombatCooldownEnds: this.monsterState.getPlannedCombatCooldownEnds(),
         selectedBiome: this.monsterState.getSelectedBiome(),
+        selectedZone: this.monsterState.getSelectedZone(),
+        familiars: this.familiarState.getSaveData(),
         lotteryLastActivation: this.lotteryState.getLastActivation(),
         lotteryUnlockNotified: this.lotteryUnlockNotified,
         navigationNotificationState: this.getNavigationNotificationState(),
@@ -1146,11 +1277,7 @@ export class GameStateService {
       );
       this.missionState.setSaveData(saveData.missions, this.getUnlockContext());
       this.setResourceTradeCounts(saveData.resourceTradeCounts);
-      if (isMonsterBiomeId(saveData.selectedBiome) && this.monsterState.isBiomeUnlocked(saveData.selectedBiome)) {
-        this.monsterState.setSelectedBiome(saveData.selectedBiome);
-      } else {
-        this.monsterState.setSelectedBiome('forest');
-      }
+      this.restoreZoneAndFamiliars(saveData);
       this.showDamageNumbers = saveData.showDamageNumbers ?? false;
       this.showCriticalHitNumbers = saveData.showCriticalHitNumbers ?? true;
       this.kitchen.setSaveData({
@@ -1186,6 +1313,8 @@ export class GameStateService {
       plannedCombatWins: this.monsterState.getPlannedCombatWins(),
       plannedCombatCooldownEnds: this.monsterState.getPlannedCombatCooldownEnds(),
       selectedBiome: this.monsterState.getSelectedBiome(),
+      selectedZone: this.monsterState.getSelectedZone(),
+      familiars: this.familiarState.getSaveData(),
       lotteryLastActivation: this.lotteryState.getLastActivation(),
       lotteryUnlockNotified: this.lotteryUnlockNotified,
       navigationNotificationState: this.getNavigationNotificationState(),
@@ -1252,11 +1381,7 @@ export class GameStateService {
       );
       this.missionState.setSaveData(saveData.missions, this.getUnlockContext());
       this.setResourceTradeCounts(saveData.resourceTradeCounts);
-      if (isMonsterBiomeId(saveData.selectedBiome) && this.monsterState.isBiomeUnlocked(saveData.selectedBiome)) {
-        this.monsterState.setSelectedBiome(saveData.selectedBiome);
-      } else {
-        this.monsterState.setSelectedBiome('forest');
-      }
+      this.restoreZoneAndFamiliars(saveData);
       this.showDamageNumbers = saveData.showDamageNumbers ?? false;
       this.showCriticalHitNumbers = saveData.showCriticalHitNumbers ?? true;
       this.kitchen.setSaveData({
@@ -1270,6 +1395,19 @@ export class GameStateService {
     } catch (e) {
       return false;
     }
+  }
+
+  private restoreZoneAndFamiliars(saveData: SaveData): void {
+    this.familiarState.setSaveData(saveData.familiars);
+    if (isMonsterZoneId(saveData.selectedZone) && this.monsterState.isZoneUnlocked(saveData.selectedZone)) {
+      this.monsterState.setSelectedZone(saveData.selectedZone);
+      return;
+    }
+    if (isMonsterBiomeId(saveData.selectedBiome) && this.monsterState.isBiomeUnlocked(saveData.selectedBiome)) {
+      this.monsterState.setSelectedBiome(saveData.selectedBiome);
+      return;
+    }
+    this.monsterState.setSelectedZone('forest');
   }
 
   private normalizeNavigationNotificationState(

@@ -20,6 +20,7 @@ export const FEATURE_COLOR_OPTIONS: FeatureColorOption[] = [
   { id: 'traders', label: 'Marchands', color: '#008f7a' },
   { id: 'essences', label: 'Essences', color: '#a6ff00' },
   { id: 'houses', label: 'Maisons', color: '#47e88f' },
+  { id: 'music', label: 'Musique', color: '#c084fc' },
 ];
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 

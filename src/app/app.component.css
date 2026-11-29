@@ -124,6 +124,42 @@
   border-bottom: 1px solid #444;
 }
 
+.music-hud {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.music-hud__combo {
+  min-width: 1.4rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--feature-music, #c084fc);
+}
+
+.music-hud__beats {
+  display: flex;
+  gap: 4px;
+}
+
+.music-hud__beat {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  display: block;
+  background: #2c2c34;
+}
+
+.music-hud__beat--on {
+  outline: 1px solid #fff;
+}
+
+.music-hud__beat--hit {
+  box-shadow: inset 0 0 0 2px #47e88f;
+}
+
 .streak-bar__label {
   font-size: 0.75rem;
   color: #b1b1b1;

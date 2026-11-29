@@ -16,6 +16,7 @@ import type { LotteryView } from "../monsters/lottery.model";
 import type { KitchenView } from "../kitchen/dish.model";
 import type { PrimeBoardView } from "../primes/prime.model";
 import type { FeatureColorSettings } from "../feature-colors";
+import type { MusicView } from "../music/music.model";
 
 /**
  * Vue agrégée du jeu pour l'UI. Les données réelles sont dans Resources, WorkerState, ShopState, PowerState.
@@ -89,6 +90,8 @@ export class Game {
     missionSlots?: MissionSlotView[];
     /** Panneau des primes, débloqué par l'Architecte au niveau 125. */
     primeBoard?: PrimeBoardView;
+    /** Musiques Strudel, débloquées par le Magicien. */
+    music?: MusicView;
     missionSlotsUnlocked?: number;
     nextMissionSlotCost?: { essence?: number; tickets?: number } | null;
     resourceTrades?: ResourceTradeView[];

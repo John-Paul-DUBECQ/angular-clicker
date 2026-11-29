@@ -51,6 +51,8 @@ import { PrimeStateService } from '../primes/prime-state.service';
 import { FeatureColorSettings, mergeFeatureColors } from '../feature-colors';
 import { PrimeSaveData } from '../primes/prime.model';
 import { ARCHITECT_WORKER_INDEX, PRIME_LEVEL_REQUIRED } from '../unlocks/prime-unlock';
+import { MusicStateService } from '../music/music-state.service';
+import { MusicSaveData } from '../music/music.model';
 
 const TICKS_PER_SECOND = 10;
 const TICK_MS = 1000 / TICKS_PER_SECOND;
@@ -108,6 +110,7 @@ export interface SaveData {
   kitchenBuffEndsAt?: Record<string, number>;
   primes?: PrimeSaveData;
   featureColors?: FeatureColorSettings;
+  music?: MusicSaveData;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -148,7 +151,8 @@ export class GameStateService {
     private monsterRewardNotify: MonsterRewardNotificationService,
     private kitchen: KitchenStateService,
     private primeState: PrimeStateService,
-    private familiarState: FamiliarStateService
+    private familiarState: FamiliarStateService,
+    private music: MusicStateService
   ) {
     this.monsterState.setNowProvider(() => (this.catchingUp ? this.simulatedNow : Date.now()));
     this.startTickLoop();
@@ -160,7 +164,24 @@ export class GameStateService {
     this.shopState.getShopMultiplierForWorker(workerIndex);
 
   private getDamageMultiplier(): number {
-    return this.powerState.getDamageMultiplier() * this.kitchen.getModifiers().damageMultiplier;
+    return this.powerState.getDamageMultiplier()
+      * this.kitchen.getModifiers().damageMultiplier
+      * this.music.getModifiers().damageMultiplier;
+  }
+
+  /** Multiplicateur d'un coup critique, sans le bonus de musique. */
+  private getBaseCriticalDamageFactor(): number {
+    const workers = this.workerState.getWorkers();
+    const workersAvailable = this.workerState.getWorkersAvailable();
+    const kitchenModifiers = this.kitchen.getModifiers();
+    const solarBonuses = this.houseState.getSolarBonuses();
+    const minerLevel = workersAvailable[MINER_WORKER_INDEX]?.level ?? 0;
+    const { totalMultiplier } = getCriticalHitStats(minerLevel);
+    const shopDamageBonus = this.shopState.getUnlockBonus('critical-hit', 'damage');
+    return (isCriticalHitUnlocked(workers, workersAvailable) ? totalMultiplier : 1)
+      * (1 + shopDamageBonus)
+      * (1 + kitchenModifiers.criticalDamageBonus)
+      * solarBonuses.criticalDamageMultiplier;
   }
 
   /** Or gagné par seconde hors combat : c'est le revenu AFK affiché. */
@@ -258,10 +279,14 @@ export class GameStateService {
       baseAutoPerSecond * solarBonuses.autoDamageMultiplier;
     const solarExchange =
       this.houseState.getSolarDamageExchange(baseClickValue, solarAutoPerSecond);
-    const autoPerTick =
+    const music = this.music.getModifiers();
+    let autoPerTick =
       ((baseAutoPerSecond + solarExchange.autoDamageBonus)
         * solarBonuses.autoDamageMultiplier
         * streakMult) / TICKS_PER_SECOND;
+    if (music.forceCritical) {
+      autoPerTick *= this.getBaseCriticalDamageFactor() * music.criticalDamageMultiplier;
+    }
     const zoneBiome = this.monsterState.getSelectedBiome();
     const playerDamageMultiplier = this.familiarState.getPlayerDamageMultiplier(zoneBiome);
     const petPerTick = this.familiarState.getPetDamagePerSecond(zoneBiome) / TICKS_PER_SECOND;
@@ -289,7 +314,14 @@ export class GameStateService {
       this.houseState.getPrimeHouseBonuses(),
       this.workerState.getBaseProductionPerSecond()
     );
-    this.monsterState.tick(workers, workersAvailable, this.getShopMult, solarBonuses.monsterSpawnRateMultiplier);
+    this.music.tick(this.primeNow());
+    const musicSpawn = this.music.getModifiers().constantMonsters ? 1000 : 1;
+    this.monsterState.tick(
+      workers,
+      workersAvailable,
+      this.getShopMult,
+      solarBonuses.monsterSpawnRateMultiplier * musicSpawn
+    );
     this.houseState.tick(1 / TICKS_PER_SECOND, () => {
       this.resources.addResource('bait', 1);
     });
@@ -461,6 +493,7 @@ export class GameStateService {
       ),
       resourceTrades: this.getResourceTradesView(),
       lottery: this.lotteryState.getView(this.getUnlockContext(), this.monsterState.getSelectedBiome()),
+      music: this.music.getView(Date.now(), this.getUnlockContext()),
       kitchen: this.kitchen.getView(this.getUnlockContext()),
       missionSlotsUnlocked: this.missionState.getUnlockedSlots(),
       nextMissionSlotCost: this.missionState.getNextSlotCost(),
@@ -535,6 +568,13 @@ export class GameStateService {
         criticalHit = true;
       }
     }
+
+    const music = this.music.getModifiers();
+    if (music.forceCritical && !criticalHit) {
+      value *= this.getBaseCriticalDamageFactor();
+      criticalHit = true;
+    }
+    if (criticalHit) value *= music.criticalDamageMultiplier;
 
     this.streakState.onClick(workers, workersAvailable, solarBonuses.streakClickMultiplier);
     value *= this.streakState.getMultiplier(workers, workersAvailable);
@@ -792,6 +832,20 @@ export class GameStateService {
     }
     this.saveToLocalStorage();
     return `Ajouté : ${amount} ${kind}.`;
+  }
+
+  getMusicView() {
+    return this.music.getView(Date.now(), this.getUnlockContext());
+  }
+
+  playMusic(songId: string): boolean {
+    const played = this.music.play(songId, Date.now(), this.getUnlockContext());
+    if (played) this.saveToLocalStorage();
+    return played;
+  }
+
+  registerMusicClick(): boolean {
+    return this.music.registerClick(Date.now());
   }
 
   buyPrimeTrade(tradeId: string, quantity = 1): boolean {
@@ -1235,6 +1289,7 @@ export class GameStateService {
         kitchenBuffEndsAt: this.getKitchenSaveData().buffEndsAt,
         primes: this.primeState.getSaveData(),
         featureColors: this.featureColors,
+        music: this.music.getSaveData(),
       };
       const dataStr = JSON.stringify(saveData);
       localStorage.setItem('clickerGameSave', dataStr);
@@ -1285,6 +1340,7 @@ export class GameStateService {
         buffEndsAt: saveData.kitchenBuffEndsAt,
       });
       this.primeState.setSaveData(saveData.primes);
+      this.music.setSaveData(saveData.music);
       this.featureColors = mergeFeatureColors(saveData.featureColors);
     } catch (e) {
       console.error('Failed to load from localStorage:', e);
@@ -1389,6 +1445,7 @@ export class GameStateService {
         buffEndsAt: saveData.kitchenBuffEndsAt,
       });
       this.primeState.setSaveData(saveData.primes);
+      this.music.setSaveData(saveData.music);
       this.featureColors = mergeFeatureColors(saveData.featureColors);
 
       return true;

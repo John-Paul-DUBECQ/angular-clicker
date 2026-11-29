@@ -1,5 +1,5 @@
 import { Component, ElementRef, EventEmitter, Input, Output, ViewChild } from '@angular/core';
-import { EssenceShopItem, scaledLevelWeight, totalPercentAdded } from '../models/essence-shop-item';
+import { EssenceShopItem, linearPercentAdded, scaledLevelWeight, totalPercentAdded } from '../models/essence-shop-item';
 import { GameStateService } from '../models/game/game-state.service';
 
 const POPUP_OFFSET = 12;
@@ -40,13 +40,13 @@ export class EssenceShopItemAreaComponent {
 	}
 
 	get effectPercent(): string {
-		return this.formatPoints(totalPercentAdded(this.item.effectValue, this.item.level));
+		return this.formatPoints(linearPercentAdded(this.item.effectValue, this.item.level));
 	}
 
 	get effects(): Array<{ label: string; percent: string; value: number }> {
 		const effects: Array<{ label: string; percent: string; value: number }> = [];
 		if (this.item.effectType !== 'passive') {
-			const added = totalPercentAdded(this.item.effectValue, this.item.level);
+			const added = linearPercentAdded(this.item.effectValue, this.item.level);
 			effects.push({
 				label: this.effectLabels[this.item.effectType] || 'Effet',
 				percent: this.formatPoints(added),

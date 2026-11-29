@@ -1,0 +1,28 @@
+@if (view; as music) {
+  <section class="music-panel">
+    <header class="music-panel__header">
+      <h2>Musique</h2>
+      <p>Les carrés sont sur l'écran de jeu, à gauche de la barre de streak. Clique cette zone quand le premier s'allume. Rater ce temps casse le combo.</p>
+      @if (music.passiveActive) {
+        <p class="music-panel__boost">×{{ music.damageMultiplier }} dégâts · ×{{ music.criticalDamageMultiplier }} critiques</p>
+      }
+      @if (music.audioError) {
+        <p class="music-panel__error">{{ music.audioError }}</p>
+      }
+    </header>
+    @for (song of music.songs; track song.id) {
+      <article class="music-song">
+        <div class="music-song__info">
+          <h3>{{ song.name }}</h3>
+          <p>{{ song.description }}</p>
+          <p>{{ song.durationMinutes }} min · reprise dans {{ song.cooldownSeconds }} s après la fin</p>
+          <p>×{{ song.damageMultiplier }} dégâts · ×{{ song.criticalDamageMultiplier }} critiques</p>
+          <p>{{ song.secondaryLabel }}</p>
+        </div>
+        <button type="button" [disabled]="!song.canPlay" (click)="play(song.id)">
+          {{ song.playing ? 'En cours ' + formatRemaining(song.remainingSeconds) : song.remainingSeconds > 0 && !song.playing ? 'Repos ' + formatRemaining(song.remainingSeconds) : 'Jouer' }}
+        </button>
+      </article>
+    }
+  </section>
+}

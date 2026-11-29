@@ -46,3 +46,9 @@ export function totalPercentAdded(multiplier: number, level: number): number {
   const weight = level <= 0 ? 1 : scaledLevelWeight(level);
   return Math.round((multiplier - 1) * weight * 100);
 }
+
+/** Pourcentage linéaire : un niveau ajoute une fois le bonus, sans cumul triangulaire. */
+export function linearPercentAdded(multiplier: number, level: number): number {
+  const steps = Math.max(1, level);
+  return Math.round((multiplier - 1) * steps * 100);
+}

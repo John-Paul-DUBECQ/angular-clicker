@@ -17,6 +17,7 @@ import { FormatNumberPipe } from './pipes/format-number.pipe';
 import { LoreMessageComponent } from './lore-message/lore-message.component';
 import { EssenceShopItemAreaComponent } from './essence-shop-item-area/essence-shop-item-area.component';
 import { HouseAreaComponent } from './house-area/house-area.component';
+import { MusicPanelComponent } from './music-panel/music-panel.component';
 import { NgScrollbarModule } from 'ngx-scrollbar';
 
 
@@ -30,6 +31,7 @@ import { NgScrollbarModule } from 'ngx-scrollbar';
         LoreMessageComponent,
         EssenceShopItemAreaComponent,
         HouseAreaComponent,
+        MusicPanelComponent,
         FormatNumberPipe,
     ],
     imports: [

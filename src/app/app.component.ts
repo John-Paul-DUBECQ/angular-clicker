@@ -27,6 +27,7 @@ import {
   ResourceTradeView,
 } from './models/resource-trade';
 import { PrimeOfferView, PrimeTradeView, PrimeTraderView } from './models/primes/prime.model';
+import { MusicBeatView } from './models/music/music.model';
 import { FEATURE_COLOR_OPTIONS } from './models/feature-colors';
 import Swal from 'sweetalert2';
 // Source - https://stackoverflow.com/a/40576301
@@ -41,10 +42,10 @@ import Swal from 'sweetalert2';
 })
 export class AppComponent implements OnInit, OnDestroy {
   title = 'Clicker Game';
-  mobileScreen: 'game' | 'shop' | 'workers' | 'combat' | 'settings' | 'missions' | 'traders' = 'game';
+  mobileScreen: 'game' | 'shop' | 'workers' | 'combat' | 'settings' | 'missions' | 'traders' | 'music' = 'game';
   mobileMenuVisible = false;
   workerView: 'workers' | 'essenceShop' | 'quests' = 'workers';
-  desktopView: 'characters' | 'houses' | 'shop' | 'essenceShop' | 'quests' | 'kitchen' | 'garden' | 'breeding' | 'missions' | 'lottery' | 'traders' = 'characters';
+  desktopView: 'characters' | 'houses' | 'shop' | 'essenceShop' | 'quests' | 'kitchen' | 'garden' | 'breeding' | 'missions' | 'lottery' | 'traders' | 'music' = 'characters';
   selectedTraderId: string | null = null;
   devCommand = '';
   devCommandMessage = '';
@@ -165,6 +166,11 @@ export class AppComponent implements OnInit, OnDestroy {
   /** Index du lore sélectionné dans le panneau d'historique. */
   selectedLoreIndex: number | null = null;
 
+  /** Combo musical affiché à gauche de la barre de streak. */
+  musicCombo = 0;
+  musicBeats: MusicBeatView[] = [];
+  private musicHudSignature = '';
+
   /** État actuel du popup de lore plein écran. */
   loreVisible = false;
   loreTitle = '';
@@ -218,6 +224,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private startVesselSmoothTick(): void {
     const tick = (): void => {
       const vessels = this.game.activeVessels;
+      let paint = false;
       if (vessels && vessels.length > 0) {
         const now = Date.now();
         const next: Record<string, number> = {};
@@ -227,11 +234,30 @@ export class AppComponent implements OnInit, OnDestroy {
           next[v.instanceId] = ((now - v.spawnTime) / 1000) * v.speed;
         }
         this.vesselSmoothLeft = next;
+        paint = true;
+      }
+      if (this.syncMusicHud() || paint) {
         this.cdr.detectChanges();
       }
       this.vesselAnimationFrame = requestAnimationFrame(tick);
     };
     tick();
+  }
+
+  private syncMusicHud(): boolean {
+    const view = this.gameState.getMusicView();
+    const signature = view.playing
+      ? `${view.combo}|${view.beats.map((beat) => `${beat.current}${beat.hit}${beat.color}`).join(',')}`
+      : '';
+    if (signature === this.musicHudSignature) return false;
+    this.musicHudSignature = signature;
+    this.musicCombo = view.playing ? view.combo : 0;
+    this.musicBeats = view.playing ? view.beats : [];
+    return true;
+  }
+
+  private registerMusicClick(): void {
+    this.gameState.registerMusicClick();
   }
 
   /** Position left fluide pour le rendu (mouvement linéaire comme le soleil). */
@@ -475,11 +501,13 @@ export class AppComponent implements OnInit, OnDestroy {
 
   click($event: MouseEvent): void {
     this.gameState.click(1, $event?.clientX, $event?.clientY);
+    this.registerMusicClick();
     this.refreshGameState();
   }
 
   onVesselClick(instanceId: string): void {
     this.gameState.clickVessel(instanceId);
+    this.registerMusicClick();
     this.refreshGameState();
   }
 
@@ -494,6 +522,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   onSunClicked(): void {
+    this.registerMusicClick();
     this.refreshGameState();
   }
 
@@ -1097,7 +1126,7 @@ export class AppComponent implements OnInit, OnDestroy {
     }
   }
 
-  setDesktopView(view: 'characters' | 'houses' | 'shop' | 'essenceShop' | 'quests' | 'kitchen' | 'garden' | 'breeding' | 'missions' | 'lottery' | 'traders'): void {
+  setDesktopView(view: 'characters' | 'houses' | 'shop' | 'essenceShop' | 'quests' | 'kitchen' | 'garden' | 'breeding' | 'missions' | 'lottery' | 'traders' | 'music'): void {
     this.desktopView = view;
     if (view === 'characters') {
       this.workerView = 'workers';
@@ -1193,7 +1222,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.settingsVisible = false;
   }
 
-  setMobileScreen(screen: 'game' | 'shop' | 'workers' | 'combat' | 'settings' | 'missions' | 'traders'): void {
+  setMobileScreen(screen: 'game' | 'shop' | 'workers' | 'combat' | 'settings' | 'missions' | 'traders' | 'music'): void {
     this.mobileScreen = screen;
     this.mobileMenuVisible = false;
     if (screen === 'missions' && this.hasNewMissions) {

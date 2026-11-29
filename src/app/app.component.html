@@ -518,6 +518,11 @@
             </button>
           }
 
+          @if (game.music?.unlocked) {
+            <button type="button" data-feature="music" [class.desktop-section-rail__item--active]="desktopView === 'music'" title="Musique" (click)="setDesktopView('music')">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2.5"/><circle cx="17" cy="16" r="2.5"/></svg><span>Musique</span>
+            </button>
+          }
           @if (game.lottery?.unlocked) {
             <button type="button" data-feature="lottery" [class.desktop-section-rail__item--active]="desktopView === 'lottery'" title="Loterie" (click)="setDesktopView('lottery')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3z"/><circle cx="8" cy="9" r="1"/><circle cx="16" cy="9" r="1"/><circle cx="8" cy="15" r="1"/><circle cx="16" cy="15" r="1"/><circle cx="12" cy="12" r="1"/></svg><span>Loterie</span>
@@ -800,6 +805,9 @@
           @if (desktopView === 'traders') {
             <ng-container *ngTemplateOutlet="tradersSection"></ng-container>
           }
+          @if (desktopView === 'music' && game.music?.unlocked) {
+            <app-music-panel></app-music-panel>
+          }
 
           @if (desktopView === 'lottery' && game.lottery; as lottery) {
             <section class="lottery-chest">
@@ -885,8 +893,19 @@
               }
             </div>
           }
-          @if (game.streakUnlocked) {
+          @if (game.streakUnlocked || game.music?.playing) {
             <div class="streak-bar">
+              @if (musicBeats.length) {
+                <div class="music-hud">
+                  <span class="music-hud__combo">{{ musicCombo }}</span>
+                  <span class="music-hud__beats" aria-hidden="true">
+                    @for (beat of musicBeats; track beat.index) {
+                      <i class="music-hud__beat" [class.music-hud__beat--on]="beat.current" [class.music-hud__beat--hit]="beat.hit" [style.background]="beat.color"></i>
+                    }
+                  </span>
+                </div>
+              }
+              @if (game.streakUnlocked) {
               <div class="streak-bar__label">{{ game.streakActive && game.streakDamageMultiplier ? '×' + game.streakDamageMultiplier : '' }}</div>
               <div class="streak-bar__track">
                 <div
@@ -907,6 +926,7 @@
                     title="Plus c'est sombre, plus le monstre est proche">
                   </div>
                 </div>
+              }
               }
             </div>
           }
@@ -1113,6 +1133,9 @@
           @if (game.primeBoard?.traders?.length) {
             <button type="button" [class.mobile-menu__item--active]="mobileScreen === 'traders'" (click)="setMobileScreen('traders')">Marchands</button>
           }
+          @if (game.music?.unlocked) {
+            <button type="button" [class.mobile-menu__item--active]="mobileScreen === 'music'" (click)="setMobileScreen('music')">Musique</button>
+          }
           <button type="button" [class.mobile-menu__item--active]="mobileScreen === 'settings'" (click)="setMobileScreen('settings')">Paramètres</button>
         </nav>
       }
@@ -1123,6 +1146,16 @@
             class="mobile-screen mobile-screen--game"
             [class.mobile-screen--solar]="game.solarAreaExpanded"
             (click)="onSolarMainAreaClick($event)">
+            @if (musicBeats.length) {
+              <div class="music-hud">
+                <span class="music-hud__combo">{{ musicCombo }}</span>
+                <span class="music-hud__beats" aria-hidden="true">
+                  @for (beat of musicBeats; track beat.index) {
+                    <i class="music-hud__beat" [class.music-hud__beat--on]="beat.current" [class.music-hud__beat--hit]="beat.hit" [style.background]="beat.color"></i>
+                  }
+                </span>
+              </div>
+            }
             <div class="mobile-game-status">
               <span>{{ game.clicks | formatNumber }}</span>
               <span>{{ game.valueAutoPerSecond | formatNumber }}/s</span>
@@ -1316,6 +1349,11 @@
         @if (mobileScreen === 'traders') {
           <section class="mobile-screen">
             <ng-container *ngTemplateOutlet="tradersSection"></ng-container>
+          </section>
+        }
+        @if (mobileScreen === 'music' && game.music?.unlocked) {
+          <section class="mobile-screen">
+            <app-music-panel></app-music-panel>
           </section>
         }
 

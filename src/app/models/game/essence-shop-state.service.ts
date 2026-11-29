@@ -142,7 +142,7 @@ export class EssenceShopStateService {
   private getMultiplier(type: EssenceShopItem['effectType']): number {
     return this.items
       .filter((item) => item.effectType === type)
-      .reduce((multiplier, item) => multiplier + (item.effectValue - 1) * scaledLevelWeight(item.level), 1);
+      .reduce((multiplier, item) => multiplier + (item.effectValue - 1) * item.level, 1);
   }
 
   private secondaryEssenceBonus(item: EssenceShopItem): number {

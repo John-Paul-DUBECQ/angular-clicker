@@ -157,7 +157,7 @@ export const PRIME_MERCHANTS: PrimeMerchantDefinition[] = [
     name: 'Terry',
     imageUrl: 'assets/img/shadocks/mosh.png',
     dialogues: [
-      'Je viens d\'une région lointaine qui me manque beaucoup. C\'est juste dommage que en 30 minutes, on puisse aller d\'un volcan mortel à des montagnes où le gel tuerait les mammiféres les plus préparés.',
+      'Je viens d\'une région lointaine qui me manque beaucoup. C\'est juste dommage que en 30 minutes, on puisse aller d\'un volcan mortel à des montagnes où le gel tuerait les mammifères les plus préparés.',
       'J\'avais un habitué qui avait pour mission de sauver le royaume du terrible Gonanon là où je vivais. J\'espère qu\'il a survécu...',
       'D\'habitude je vends des insectes mais je n\'ai pas encore mes fournisseurs ici.'
     ],

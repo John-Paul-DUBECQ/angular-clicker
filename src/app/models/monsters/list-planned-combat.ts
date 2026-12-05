@@ -340,4 +340,24 @@ export const listPlannedCombat: PlannedCombat[] = [
       },
     }
   ),
+  
+  
+  createCombat(
+    'planned-mine-01', 'mine', 1, 'Le roi des mines',
+    'Lorsque vous rentrez dans la mine, vous êtes accueillis par le roi des mines, Alberich. Il n\'a cependant aucune envie de vous laisser partir vivant.',
+    [enemy('farlulin', 'Alberich', { click: 4.92e27, afk: 4.92e28 }, 'assets/img/shadocks/mines/gobelin.png')],
+    145, 1 * 60,
+    { clicks: 5e27, essence: 300, resources: [{ resourceId: 'oil', amount: 1 }] },
+    { clicks: 5e26, essence: 50 },
+    { previousCombatId: 'planned-beach-10' }
+  ),createCombat(
+    'planned-mine-02', 'mine', 2, 'Le gardien des marées',
+    'Après s\'être enfuis, vous retrouvez Alberich en compagnie de son frère Mime. Mime est en train de forger une cape en métal. On ne sait pas encore ce que cette cape peut cacher comme secret',
+    [enemy('farlulin', 'Alberich', { click: 4.92e29, afk: 4.92e30 }, 'assets/img/shadocks/mines/gobelin.png'),
+    enemy('farlulin', 'Mime', { click: 4.92e29, afk: 4.92e30 }, 'assets/img/shadocks/mines/gobelin.png')],
+    145, 1 * 60,
+    { clicks: 5e30, essence: 300, resources: [{ resourceId: 'oil', amount: 1 }, { resourceId: 'eye', amount: 1 }] },
+    { clicks: 5e29, essence: 50 },
+    { previousCombatId: 'planned-mine-01' }
+  ),
 ];

@@ -570,6 +570,46 @@ export const listShopItem: Array<ShopItem> = [
     unlockMethod: requireAll(requireBought('dish-queue-grillee-3'), requireWorkerLevel(FARMER_WORKER_INDEX, 490)),
     unlockUpgrade: { unlockId: 'dish:queue-grillee', type: 'resourceDropMultiplier', value: 0.4 },
   },
+  
+  {
+    id: 'dish-ragout-de-mosh-1',
+    name: 'Venaison fine de qualité',
+    description: 'Viens là ma chérie, tu n\'auras pas ma peau ! Augmente le spawn des monstres de 10% supplémentaire.',
+    imageUrl: 'assets/img/Food/Ragout.png',
+    price: 3.3e34,
+    appearImmediatelyOnUnlock: true,
+    unlockMethod: requireWorkerLevel(2, 400),
+    unlockUpgrade: { unlockId: 'dish:ragout-de-mosh', type: 'monsterSpawnRateMultiplier', value: 0.1 },
+  },{
+    id: 'dish-ragout-de-mosh-2',
+    name: 'Bouteille de lait frais de qualité',
+    description: 'Ici, après le repas, même le plus goulu des monstres est repu ! Augmente le spawn des monstres de 20% supplémentaire.',
+    imageUrl: 'assets/img/Food/Ragout.png',
+    price: 3.3e35,
+    appearImmediatelyOnUnlock: true,
+    unlockMethod: requireAll(requireBought('dish-queue-grillee-1'), requireWorkerLevel(2, 425)),
+    unlockUpgrade: { unlockId: 'dish:ragout-de-mosh', type: 'monsterSpawnRateMultiplier', value: 0.2 },
+  },{
+    id: 'dish-ragout-de-mosh-3',
+    name: 'Boisseau de blé de qualité',
+    description: 'On ne change pas les choses de la vie, on les améliore. Avec une bonne farine, le ragoût tient au corps ! Augmente le spawn des monstres de 30% supplémentaire.',
+    imageUrl: 'assets/img/Food/Ragout.png',
+    price: 3.3e36,
+    appearImmediatelyOnUnlock: true,
+    unlockMethod: requireAll(requireBought('dish-queue-grillee-2'), requireWorkerLevel(2, 450)),
+    unlockUpgrade: { unlockId: 'dish:ragout-de-mosh', type: 'monsterSpawnRateMultiplier', value: 0.3 },
+  },{
+    id: 'dish-ragout-de-mosh-4',
+    name: 'Motte de beurre de qualité',
+    description: 'Le gras, c\'est la vie ! Et ne soyez pas timides sur la motte, il faut que ça nage ! Augmente le spawn des monstres de 40% supplémentaire.',
+    imageUrl: 'assets/img/Food/Ragout.png',
+    price: 3.3e39,
+    appearImmediatelyOnUnlock: true,
+    unlockMethod: requireAll(requireBought('dish-queue-grillee-3'), requireWorkerLevel(2, 475)),
+    unlockUpgrade: { unlockId: 'dish:ragout-de-mosh', type: 'monsterSpawnRateMultiplier', value: 0.4 },
+  },
+
+  
 ];
 
 

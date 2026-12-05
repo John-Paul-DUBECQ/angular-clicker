@@ -86,6 +86,7 @@ export interface PrimeTradeDefinition {
 }
 
 export interface PrimeMerchantDefinition {
+  unlockMethod?: UnlockMethod;
   id: string;
   name: string;
   imageUrl?: string;
@@ -161,6 +162,13 @@ export const PRIME_MERCHANTS: PrimeMerchantDefinition[] = [
       'J\'avais un habitué qui avait pour mission de sauver le royaume du terrible Gonanon là où je vivais. J\'espère qu\'il a survécu...',
       'D\'habitude je vends des insectes mais je n\'ai pas encore mes fournisseurs ici.'
     ],
+  },{
+    id: 'umbada',
+    name: 'Umbada',
+    imageUrl: 'assets/img/shadocks/mosh.png',
+    dialogues: [
+      
+    ],
   },
 ];
 
@@ -169,7 +177,7 @@ export const PRIME_TRADES: PrimeTradeDefinition[] = [
     id: 'terry-baits',
     merchantId: 'terry',
     name: 'Pièges à Bokoboblin',
-    description: "Pièges utilsés pour les Bokoboblins, je n'en ai cependant pas encore vu dans ces régions.",
+    description: "Pièges utilisés pour les Bokoboblins, bien que je n'en aie pas encore vu dans ces régions.",
     goldCostSeconds: 90,
     resourceRewards: [{ resourceId: 'bait', amount: 5 }],
     maxPerVisit: 4,
@@ -177,11 +185,11 @@ export const PRIME_TRADES: PrimeTradeDefinition[] = [
   {
     id: 'terry-tickets',
     merchantId: 'terry',
-    name: 'Liasse de tickets',
-    description: 'Dix tickets. terry ne les sort que pour une réputation déjà solide.',
+    name: 'Tas de tickets',
+    description: 'Dix tickets. Terry ne les vend qu\'aux clients les plus fidèles.',
     goldCostSeconds: 360,
     resourceRewards: [{ resourceId: 'ticket', amount: 10 }],
-    unlockMethod: UnlockMethod.minRespect(40),
+    unlockMethod: UnlockMethod.minRespect(100),
     maxPerVisit: 2,
   },
 ];

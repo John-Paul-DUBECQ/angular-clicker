@@ -143,8 +143,7 @@ export const listMonster: Monster[] = [
       { resourceId: 'sea-food', amount: 1 },
       { resourceId: 'shell', amount: 1/2 },
     ],
-  }, 
-  {
+  },{
     id: 'monster6',
     biome: 'beach',
     spawnZones: ['beach'],
@@ -168,8 +167,7 @@ export const listMonster: Monster[] = [
       { resourceId: 'sea-food', amount: 2 },
       { resourceId: 'mermaid-tail', amount: 1/2 },
     ],
-  }, 
-  {
+  },{
     id: 'monster7',
     biome: 'beach',
     spawnZones: ['beach'],
@@ -188,5 +186,41 @@ export const listMonster: Monster[] = [
     ],
   },
 
+
+  {
+    id: 'monster9',
+    biome: 'mine',
+    spawnZones: ['mine'],
+    difficulty: 1.6,
+    hatchClicks: 110,
+    familiarDamage: 350,
+    name: "Farlulin",
+    imageUrl: 'assets/img/shadocks/mines/gobelin.png',
+    description: 'Les farlulins sont des humanoïdes qui vivent au fond des mines les plus profondes. Ils sont cependant quasimment aveugles, et se contentent de se déplacer en groupe.',
+    doesAppearInGame: false,
+    unlockMethod: UnlockMethod.workerLevel(EXPLORER_WORKER_INDEX, 1),
+    probabilityToSpawn: 10,
+    drops: [
+      { resourceId: 'oil', amount: 1 },
+      { resourceId: 'farlulin-fur', amount: 1/4 },
+    ],
+  },{
+    id: 'monster10',
+    biome: 'mine',
+    spawnZones: ['mine'],
+    difficulty: 1.6,
+    hatchClicks: 110,
+    familiarDamage: 350,
+    name: "Chauvicelle",
+    imageUrl: 'assets/img/shadocks/mines/chauvicelle.png',
+    description: 'Les chauvicelles ont l\'apparence de chauve-souris. Ils sont assez solitaires et s\'attaquent à tout ce qui s\'approche d\'eux.',
+    doesAppearInGame: false,
+    unlockMethod: UnlockMethod.workerLevel(EXPLORER_WORKER_INDEX, 1),
+    probabilityToSpawn: 10,
+    drops: [
+      { resourceId: 'eye', amount: 1 },
+      { resourceId: 'chauvicelle-wing', amount: 1/4 },
+    ],
+  },
 ];
 

@@ -123,5 +123,21 @@ export const RESOURCE_DEFINITIONS: GameResource[] = [
     id: 'detritus',
     name: 'Détritus',
     description: 'Des déchets récupérés dans les zones contaminées.',
-  }
+  },{
+    id: 'eye',
+    name: 'Œil',
+    description: 'Un œil récupéré sur un monstre.',
+  },{
+    id: 'chauvicelle-wing',
+    name: 'Aile de Chauvicelle',
+    description: 'Une aile récupérée sur un Chauvicelle.',
+  },{
+    id: 'farlulin-fur',
+    name: 'Cuir de Farlulin',
+    description: 'Un pelage récupéré sur un Farlulin.',
+  },{
+    id: 'oil',
+    name: 'Huile',
+    description: 'Une huile récupérée sur un monstre.',
+  },
 ];

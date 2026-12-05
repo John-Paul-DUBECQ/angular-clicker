@@ -149,6 +149,8 @@ export const LIST_CHEST: ChestDefinition[] = [
       { resourceId: 'food', amount: 3, probability: 80 },
       { resourceId: 'bait', amount: 1, probability: 20 },
       { resourceId: eggResourceId('monster1'), amount: 1, probability: 8, unlockMethod: EGG_CHEST_UNLOCK },
+      { resourceId: eggResourceId('monster7'), amount: 1, probability: 10, unlockMethod: UnlockMethod.plannedCombatCompleted('planned-beach-01') },
+      { resourceId: eggResourceId('monster5'), amount: 1, probability: 10, unlockMethod: UnlockMethod.plannedCombatCompleted('planned-beach-01') },
     ],
   },
   {
@@ -161,11 +163,12 @@ export const LIST_CHEST: ChestDefinition[] = [
       { resourceId: 'mosh-tooth', amount: 2, probability: 70 },
       { resourceId: 'ticket', amount: 1, probability: 25 },
       { resourceId: eggResourceId('monster3'), amount: 1, probability: 6, unlockMethod: EGG_CHEST_UNLOCK },
-      { resourceId: eggResourceId('monster4'), amount: 1, probability: 6, unlockMethod: EGG_CHEST_UNLOCK },
+      { resourceId: eggResourceId('monster4'), amount: 1, probability: 6, unlockMethod: UnlockMethod.plannedCombatCompleted('planned-beach-01') },
+      { resourceId: eggResourceId('monster8'), amount: 1, probability: 2, unlockMethod: EGG_CHEST_UNLOCK },
       {
         resourceId: 'detritus',
         amount: 1,
-        probability: 5,
+        probability: 2,
         unlockMethod: UnlockMethod.plannedCombatCompleted('planned-forest-03'),
       },
     ],
@@ -179,6 +182,7 @@ export const LIST_CHEST: ChestDefinition[] = [
     drops: [
       { resourceId: 'super-mosh-core', amount: 1, probability: 90 },
       { resourceId: eggResourceId('monster2'), amount: 1, probability: 8, unlockMethod: EGG_CHEST_UNLOCK },
+      { resourceId: eggResourceId('monster6'), amount: 1, probability: 4, unlockMethod: UnlockMethod.plannedCombatCompleted('planned-beach-01') },
       {
         resourceId: 'mosh-paw',
         amount: 1,

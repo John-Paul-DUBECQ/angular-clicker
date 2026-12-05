@@ -6,7 +6,7 @@ import { RESOURCE_DEFINITIONS } from '../resource';
 import { UnlockContext } from '../unlocks/unlock-method';
 import { UnlockUpgradeService } from '../game/unlock-upgrade.service';
 import { ResourcesService } from '../game/resources.service';
-import { MonsterRewardNotificationService } from '../game/monster-reward-notification.service';
+import { RewardService } from '../reward';
 import {
   buildPrimeReward,
   discountedGoldCost,
@@ -63,11 +63,16 @@ export class PrimeStateService {
   constructor(
     private resources: ResourcesService,
     @Optional() private unlockUpgrades?: UnlockUpgradeService,
-    @Optional() private rewardNotify?: MonsterRewardNotificationService
+    @Optional() private rewards?: RewardService
   ) {}
 
   getRespect(): number {
     return this.respect;
+  }
+
+  addRespect(amount: number): void {
+    if (!Number.isFinite(amount) || amount === 0) return;
+    this.respect = Math.max(0, this.respect + amount);
   }
 
   isBoardUnlocked(): boolean {
@@ -199,11 +204,16 @@ export class PrimeStateService {
       if (goldCost > 0) this.resources.addClicks(goldCost);
       return false;
     }
-    if (trade.goldReward) this.resources.addClicks(trade.goldReward * qty);
-    if (trade.essenceReward) this.resources.addMonsterEssence(trade.essenceReward * qty);
-    (trade.resourceRewards ?? []).forEach((reward) => {
-      this.resources.addResource(reward.resourceId, reward.amount * qty);
-    });
+    if (trade.goldReward || trade.essenceReward || (trade.resourceRewards ?? []).length > 0) {
+      this.rewards?.grant({
+        gold: (trade.goldReward ?? 0) * qty,
+        essence: (trade.essenceReward ?? 0) * qty,
+        resources: (trade.resourceRewards ?? []).map((reward) => ({
+          resourceId: reward.resourceId,
+          amount: reward.amount * qty,
+        })),
+      });
+    }
     trader.bought = { ...(trader.bought ?? {}), [trade.id]: bought + qty };
     return true;
   }
@@ -418,7 +428,7 @@ export class PrimeStateService {
       gain: respectGain(base, flat, percent),
       loss: primeRespectLoss(monster),
       gainLabel: formatRespectGain(base, flat, percent),
-      rewardLabel: this.rewardsLabel(offer.reward?.gold, offer.reward?.essence, offer.reward?.resources),
+      rewardLabel: this.rewardsLabel(offer.reward?.gold, offer.reward?.essence, offer.reward?.resources, offer.reward?.respect),
       remainingSeconds: Math.max(0, Math.ceil((offer.expiresAt - now) / 1000)),
     };
   }
@@ -478,11 +488,13 @@ export class PrimeStateService {
   private rewardsLabel(
     goldReward?: number,
     essenceReward?: number,
-    resources?: { resourceId: string; amount: number }[]
+    resources?: { resourceId: string; amount: number }[],
+    respectReward?: number
   ): string {
     const parts: string[] = [];
     if (goldReward) parts.push(`${formatNumberValue(goldReward, 0)} clics`);
     if (essenceReward) parts.push(`${formatNumberValue(essenceReward, 0)} essence`);
+    if (respectReward) parts.push(`${formatNumberValue(respectReward, 0)} respect`);
     (resources ?? []).forEach((reward) => {
       parts.push(`${formatNumberValue(reward.amount, 0)} ${this.resourceName(reward.resourceId)}`);
     });
@@ -604,6 +616,7 @@ export class PrimeStateService {
       return {
         gold: Math.max(0, round2(reward.gold)),
         essence: Math.max(0, round2(reward.essence)),
+        respect: Math.max(0, round2(reward.respect ?? 0)) || undefined,
         resources: Array.isArray(reward.resources)
           ? reward.resources
             .filter((entry) => entry && typeof entry.resourceId === 'string' && entry.amount > 0)
@@ -616,9 +629,6 @@ export class PrimeStateService {
 
   private payContract(reward: PrimeContractReward | undefined): void {
     if (!reward) return;
-    if (reward.gold > 0) this.resources.addClicks(reward.gold);
-    if (reward.essence > 0) this.resources.addMonsterEssence(reward.essence);
-    reward.resources.forEach((entry) => this.resources.addResource(entry.resourceId, entry.amount));
-    this.rewardNotify?.notifyReward(reward.gold, reward.essence, reward.resources, 'Prime réussie');
+    this.rewards?.grant(reward, { notify: true, title: 'Prime réussie' });
   }
 }

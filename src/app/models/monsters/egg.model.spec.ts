@@ -1,6 +1,7 @@
-import { EGG_FARMER_LEVEL_REQUIRED, EGG_RESOURCES, EggResource, eggResourceId, eggUnlockDefinition, FARMER_WORKER_INDEX } from './egg.model';
+import { EGG_FARMER_LEVEL_REQUIRED, EGG_RESOURCES, EggResource, eggUnlockDefinition, FARMER_WORKER_INDEX, randomEgg } from './egg.model';
 import { listMonster } from './list-monster';
 import { LIST_CHEST } from './lottery.model';
+import { MONSTER_WORKER_INDEX } from '../unlocks/monster-unlock';
 
 describe('eggs', () => {
   it('builds one egg named after each monster', () => {
@@ -19,17 +20,35 @@ describe('eggs', () => {
     const common = LIST_CHEST.find((chest) => chest.id === 'common');
     const rare = LIST_CHEST.find((chest) => chest.id === 'rare');
     const epic = LIST_CHEST.find((chest) => chest.id === 'epic');
-    const moshEgg = common?.drops.find((drop) => drop.resourceId === eggResourceId('monster1'));
+    const unlockedEgg = common?.drops.find((drop) => drop.egg === 'unlocked');
     const locked = { clicks: 0, getWorkerLevel: () => EGG_FARMER_LEVEL_REQUIRED - 1 };
     const unlocked = {
       clicks: 0,
       getWorkerLevel: (workerIndex: number) => workerIndex === FARMER_WORKER_INDEX ? EGG_FARMER_LEVEL_REQUIRED : 0,
     };
 
-    expect(moshEgg?.unlockMethod?.isUnlocked(locked)).toBeFalse();
-    expect(moshEgg?.unlockMethod?.isUnlocked(unlocked)).toBeTrue();
-    expect(rare?.drops.some((drop) => drop.resourceId === eggResourceId('monster3'))).toBeTrue();
-    expect(rare?.drops.some((drop) => drop.resourceId === eggResourceId('monster4'))).toBeTrue();
-    expect(epic?.drops.some((drop) => drop.resourceId === eggResourceId('monster2'))).toBeTrue();
+    expect(unlockedEgg?.unlockMethod?.isUnlocked(locked)).toBeFalse();
+    expect(unlockedEgg?.unlockMethod?.isUnlocked(unlocked)).toBeTrue();
+    expect(common?.drops.some((drop) => drop.egg === 'biome')).toBeTrue();
+    expect(common?.drops.some((drop) => drop.luck === 1)).toBeTrue();
+    expect(rare?.drops.some((drop) => drop.egg === 'biome' || drop.egg === 'unlocked')).toBeTrue();
+    expect(rare?.drops.some((drop) => (drop.luck ?? 0) > 0)).toBeTrue();
+    expect(epic?.drops.some((drop) => drop.egg === 'unlocked')).toBeTrue();
+    expect(epic?.drops.some((drop) => drop.egg === 'biome')).toBeTrue();
+    expect(epic?.drops.some((drop) => drop.luck === 2)).toBeTrue();
+  });
+
+  it('draws a biome egg or an unlocked monster egg', () => {
+    expect(randomEgg('biome', { biome: 'beach', random: () => 0 })?.biome).toBe('beach');
+    expect(randomEgg('biome', {})).toBeUndefined();
+
+    const egg = randomEgg('unlocked', {
+      context: {
+        clicks: 0,
+        getWorkerLevel: (workerIndex) => workerIndex === MONSTER_WORKER_INDEX ? 1 : 0,
+      },
+      random: () => 0,
+    });
+    expect(egg?.monsterId).toBe('monster1');
   });
 });

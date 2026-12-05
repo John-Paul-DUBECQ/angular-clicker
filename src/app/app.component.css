@@ -2722,6 +2722,73 @@
   font-style: normal;
 }
 
+.settings-quests {
+  display: grid;
+  gap: 8px;
+}
+
+.settings-quest {
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.settings-quest--pinned {
+  border-color: #d7b15a;
+}
+
+.settings-quest--claimed {
+  opacity: 0.65;
+}
+
+.settings-quest p {
+  margin: 4px 0 8px;
+  color: #aaa;
+  font-size: 0.8rem;
+}
+
+.settings-quest__heading,
+.settings-quest__footer,
+.settings-quest__objective {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+}
+
+.settings-quest__pin {
+  color: #d7b15a;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.settings-quest__objective {
+  flex-wrap: wrap;
+  margin-top: 6px;
+  font-size: 0.78rem;
+}
+
+.settings-quest__objective div {
+  flex: 1 0 100%;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.settings-quest__objective i {
+  display: block;
+  height: 100%;
+  background: #d7b15a;
+}
+
+.settings-quest__footer {
+  margin-top: 8px;
+  font-size: 0.78rem;
+}
+
+.settings-quest__footer button {
+  cursor: pointer;
+}
+
 .settings-option {
   display: block;
   margin-top: 14px;

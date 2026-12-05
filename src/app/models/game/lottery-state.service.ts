@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { ResourceReward } from '../resource';
+import { GameReward } from '../reward';
 import { UnlockContext } from '../unlocks/unlock-method';
 import { MonsterBiomeId, MONSTER_BIOMES } from '../monsters/monster-biome.model';
 import { MissionStateService } from './mission-state.service';
@@ -9,18 +10,22 @@ import {
   LOTTERY_STATS,
   LOTTERY_UNLOCK_METHOD,
   ChestDefinition,
+  ChestDrop,
   LotteryView,
   collectChanceRewards,
   getChestLuckBonus,
   getEffectiveLuck,
+  getLotteryDropChance,
   rollSuccesses,
 } from '../monsters/lottery.model';
 import {
   EGG_DROP_CHANCE_PER_LUCK,
   LOTTERY_BIOME_EGG_CHANCE,
   areEggsUnlocked,
+  eggsFor,
   findEggByMonsterId,
   findEggsByBiome,
+  randomEgg,
 } from '../monsters/egg.model';
 import { Monster } from '../monsters/monster.model';
 import { ResourcesService } from './resources.service';
@@ -63,37 +68,44 @@ export class LotteryStateService {
    * Sinon une liste, éventuellement vide : chaque loot a sa propre chance.
    * La chance multiplie ces chances et peut donner plusieurs exemplaires au-dessus de 100 %.
    */
-  tryActivate(context: UnlockContext, biome: MonsterBiomeId = 'forest'): ResourceReward[] | null {
+  tryActivate(context: UnlockContext, biome: MonsterBiomeId = 'forest'): GameReward | null {
     const view = this.getView(context, biome);
     if (!view.unlocked || view.cooldownRemainingSeconds > 0) return null;
 
     this.lastActivation = Date.now();
-    const rewards = this.drawLotteryLoot(context, biome, view.luck);
-    rewards.forEach((reward) => this.resources.addResource(reward.resourceId, reward.amount));
-    return rewards;
+    return this.drawLotteryLoot(context, biome, view.luck);
   }
 
-  private drawLotteryLoot(context: UnlockContext, biome: MonsterBiomeId, luck: number): ResourceReward[] {
+  private drawLotteryLoot(context: UnlockContext, biome: MonsterBiomeId, luck: number): GameReward {
     const entries = LOTTERY_LOOT
-      .filter((drop) => drop.unlockMethod?.isUnlocked(context) ?? true)
+      .filter((drop) => !!drop.resourceId && (drop.unlockMethod?.isUnlocked(context) ?? true))
       .map((drop) => ({
-        resourceId: drop.resourceId,
-        amount: drop.amount * LOTTERY_STATS.dropsMultiplier,
+        resourceId: drop.resourceId as string,
+        amount: (drop.amount ?? 1) * LOTTERY_STATS.dropsMultiplier,
         chance: drop.chance,
       }));
-    const rewards = collectChanceRewards(entries, luck);
+    const resources = collectChanceRewards(entries, luck);
     const egg = this.drawBiomeEgg(context, biome, luck);
-    if (egg) rewards.push(egg);
-    return rewards;
+    if (egg) resources.push(egg);
+    let bonusLuck = 0;
+    for (const drop of LOTTERY_LOOT) {
+      if (!drop.luck || !(drop.unlockMethod?.isUnlocked(context) ?? true)) continue;
+      const hits = rollSuccesses(getLotteryDropChance(drop, luck));
+      if (hits > 0) bonusLuck += drop.luck * hits;
+    }
+    return {
+      resources,
+      luck: bonusLuck > 0 ? bonusLuck : undefined,
+    };
   }
 
   private drawBiomeEgg(context: UnlockContext, biome: MonsterBiomeId, luck: number): ResourceReward | null {
     if (!areEggsUnlocked(context.getWorkerLevel)) return null;
-    const eggs = findEggsByBiome(biome);
-    if (eggs.length === 0) return null;
+    if (eggsFor('biome', { biome }).length === 0) return null;
     const hits = rollSuccesses(LOTTERY_BIOME_EGG_CHANCE * Math.max(0, luck));
     if (hits <= 0) return null;
-    const egg = eggs[Math.floor(Math.random() * eggs.length)];
+    const egg = randomEgg('biome', { biome });
+    if (!egg) return null;
     return { resourceId: egg.id, amount: hits };
   }
 
@@ -104,7 +116,6 @@ export class LotteryStateService {
     const rewards: ResourceReward[] = [];
     for (let index = 0; index < hits; index += 1) {
       const reward = this.drawChest(context);
-      this.resources.addResource(reward.resourceId, reward.amount);
       rewards.push(reward);
     }
     return rewards;
@@ -117,18 +128,16 @@ export class LotteryStateService {
     if (!egg) return [];
     const hits = rollSuccesses(EGG_DROP_CHANCE_PER_LUCK * this.getLuck(context));
     if (hits <= 0) return [];
-    this.resources.addResource(egg.id, hits);
     return [{ resourceId: egg.id, amount: hits }];
   }
 
-  openChest(context: UnlockContext, chestId: string): ResourceReward | null {
+  openChest(context: UnlockContext, chestId: string, biome: MonsterBiomeId = 'forest'): GameReward | null {
     this.missionState.recordChestOpening();
     if (!LOTTERY_UNLOCK_METHOD.isUnlocked(context)) return null;
     const chest = LIST_CHEST.find((entry) => entry.id === chestId);
     if (!chest || !(chest.unlockMethod?.isUnlocked(context) ?? true)) return null;
-    const reward = this.drawDrop(context, chest);
-    if (!this.resources.spendResources([{ resourceId: chest.resourceId, amount: 1 }])) return null;
-    this.resources.addResource(reward.resourceId, reward.amount);
+    const reward = this.drawDrop(context, chest, biome);
+    if (!reward || !this.resources.spendResources([{ resourceId: chest.resourceId, amount: 1 }])) return null;
     return reward;
   }
 
@@ -138,18 +147,40 @@ export class LotteryStateService {
     return { resourceId: chest.resourceId, amount: 1 };
   }
 
-  private drawDrop(context: UnlockContext, chest: ChestDefinition): ResourceReward {
-    const drops = chest.drops.filter((drop) => drop.unlockMethod?.isUnlocked(context) ?? true);
+  private drawDrop(context: UnlockContext, chest: ChestDefinition, biome: MonsterBiomeId): GameReward | null {
+    const drops = chest.drops.filter((drop) => this.isDropAvailable(drop, context, biome));
     const selectedDrop = this.pickWeighted(drops, (drop) => drop.probability);
-    const amount = selectedDrop.amount * LOTTERY_STATS.dropsMultiplier;
+    return this.resolveDrop(selectedDrop, context, biome);
+  }
+
+  private isDropAvailable(drop: ChestDrop, context: UnlockContext, biome: MonsterBiomeId): boolean {
+    if (!(drop.unlockMethod?.isUnlocked(context) ?? true)) return false;
+    if (drop.luck) return drop.luck > 0;
+    if (drop.egg) return areEggsUnlocked(context.getWorkerLevel) && eggsFor(drop.egg, { biome, context }).length > 0;
+    return !!drop.resourceId;
+  }
+
+  private resolveDrop(drop: ChestDrop, context: UnlockContext, biome: MonsterBiomeId): GameReward | null {
+    const amount = this.scaleAmount(drop.luck ?? drop.amount ?? 1);
+    if (drop.luck) return { luck: amount };
+    if (drop.egg) {
+      const egg = randomEgg(drop.egg, { biome, context });
+      if (!egg) return null;
+      return { resources: [{ resourceId: egg.id, amount }] };
+    }
+    if (!drop.resourceId) return null;
+    return { resources: [{ resourceId: drop.resourceId, amount }] };
+  }
+
+  private scaleAmount(base: number): number {
+    const amount = base * LOTTERY_STATS.dropsMultiplier;
     const wholeAmount = Math.floor(amount);
-    const rewardAmount = wholeAmount + (Math.random() < amount - wholeAmount ? 1 : 0);
-    return { resourceId: selectedDrop.resourceId, amount: Math.max(1, rewardAmount) };
+    return Math.max(1, wholeAmount + (Math.random() < amount - wholeAmount ? 1 : 0));
   }
 
   private getLuck(context: UnlockContext): number {
     return getEffectiveLuck(
-      this.kitchen.getModifiers().luck + this.familiars.getLuck(),
+      this.kitchen.getModifiers().luck + this.familiars.getLuck() + this.resources.getBonusLuck(),
       LOTTERY_UNLOCK_METHOD.isUnlocked(context)
     );
   }

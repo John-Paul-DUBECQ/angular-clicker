@@ -32,6 +32,7 @@ export interface PrimeHouseBonuses {
 export interface PrimeContractReward {
   gold: number;
   essence: number;
+  respect?: number;
   resources: { resourceId: string; amount: number }[];
 }
 

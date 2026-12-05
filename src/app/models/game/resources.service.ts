@@ -22,6 +22,8 @@ export class ResourcesService {
   private maxMana = DEFAULT_MAX_MANA;
   private manaRegenPerTick = DEFAULT_MANA_REGEN_PER_TICK;
   private monsterEssence = 0;
+  /** Chance permanente gagnée en récompense, hors plats et familiers. */
+  private bonusLuck = 0;
   private resourceAmounts: Record<string, number> = {};
   /** Nombre total de clics manuels sur la zone de clic (hors auto). */
   private totalManualClicks = 0;
@@ -121,6 +123,18 @@ export class ResourcesService {
 
   addMonsterEssence(amount: number): void {
     this.monsterEssence = Math.max(0, this.monsterEssence + amount);
+  }
+
+  getBonusLuck(): number {
+    return this.bonusLuck;
+  }
+
+  setBonusLuck(value: number): void {
+    this.bonusLuck = Math.max(0, value);
+  }
+
+  addBonusLuck(amount: number): void {
+    this.bonusLuck = Math.max(0, this.bonusLuck + amount);
   }
 
   spendMonsterEssence(amount: number, epsilon = 0.001): boolean {

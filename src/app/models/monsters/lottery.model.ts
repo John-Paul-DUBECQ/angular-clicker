@@ -1,13 +1,19 @@
 import { ResourceReward } from '../resource';
-import { eggResourceId, FARMER_WORKER_INDEX, EGG_FARMER_LEVEL_REQUIRED } from './egg.model';
+import { FARMER_WORKER_INDEX, EGG_FARMER_LEVEL_REQUIRED, RandomEggSource } from './egg.model';
 import { UnlockMethod } from '../unlocks/unlock-method';
 
 const EGG_CHEST_UNLOCK = UnlockMethod.workerLevel(FARMER_WORKER_INDEX, EGG_FARMER_LEVEL_REQUIRED);
 
 export const LOTTERY_WORKER_INDEX = 8;
 
-export interface ChestDrop extends ResourceReward {
+export interface ChestDrop {
   probability: number;
+  amount?: number;
+  resourceId?: string;
+  /** Chance permanente, à la place d'une ressource. */
+  luck?: number;
+  /** Œuf tiré à l'ouverture : biome courant, ou monstre déjà débloqué. */
+  egg?: RandomEggSource;
   unlockMethod?: UnlockMethod;
 }
 
@@ -91,7 +97,11 @@ export function collectChanceRewards(
 }
 
 /** Loot de la loterie : chaque entrée est tirée seule, la chance n’est pas garantie. */
-export interface LotteryLootDrop extends ResourceReward {
+export interface LotteryLootDrop {
+  resourceId?: string;
+  amount?: number;
+  /** Chance permanente, à la place d'une ressource. */
+  luck?: number;
   /** Chance indépendante entre 0 et 1, avant le multiplicateur de chance. */
   chance: number;
   unlockMethod?: UnlockMethod;
@@ -148,10 +158,7 @@ export const LIST_CHEST: ChestDefinition[] = [
     drops: [
       { resourceId: 'food', amount: 3, probability: 80 },
       { resourceId: 'bait', amount: 1, probability: 20 },
-      { resourceId: eggResourceId('monster1'), amount: 1, probability: 8, unlockMethod: EGG_CHEST_UNLOCK },
-      { resourceId: eggResourceId('monster7'), amount: 1, probability: 10, unlockMethod: UnlockMethod.plannedCombatCompleted('planned-beach-01') },
-      { resourceId: eggResourceId('monster5'), amount: 1, probability: 10, unlockMethod: UnlockMethod.plannedCombatCompleted('planned-beach-01') },
-      { resourceId: eggResourceId('monster10'), amount: 1, probability: 20, unlockMethod: UnlockMethod.plannedCombatCompleted('planned-mine-01') },
+      { egg: 'biome', amount: 1, probability: 10, unlockMethod: EGG_CHEST_UNLOCK },
     ],
   },
   {
@@ -163,10 +170,7 @@ export const LIST_CHEST: ChestDefinition[] = [
     drops: [
       { resourceId: 'mosh-tooth', amount: 2, probability: 70 },
       { resourceId: 'ticket', amount: 1, probability: 25 },
-      { resourceId: eggResourceId('monster3'), amount: 1, probability: 6, unlockMethod: EGG_CHEST_UNLOCK },
-      { resourceId: eggResourceId('monster4'), amount: 1, probability: 6, unlockMethod: UnlockMethod.plannedCombatCompleted('planned-beach-01') },
-      { resourceId: eggResourceId('monster8'), amount: 1, probability: 4, unlockMethod: EGG_CHEST_UNLOCK },
-      { resourceId: eggResourceId('monster9'), amount: 1, probability: 10, unlockMethod: UnlockMethod.plannedCombatCompleted('planned-mine-01') },
+      { egg: 'biome', amount: 1, probability: 18, unlockMethod: EGG_CHEST_UNLOCK },
       {
         resourceId: 'detritus',
         amount: 1,
@@ -183,8 +187,7 @@ export const LIST_CHEST: ChestDefinition[] = [
     weight: 5,
     drops: [
       { resourceId: 'super-mosh-core', amount: 1, probability: 90 },
-      { resourceId: eggResourceId('monster2'), amount: 1, probability: 8, unlockMethod: EGG_CHEST_UNLOCK },
-      { resourceId: eggResourceId('monster6'), amount: 1, probability: 4, unlockMethod: UnlockMethod.plannedCombatCompleted('planned-beach-01') },
+      { egg: 'biome', amount: 1, probability: 30, unlockMethod: EGG_CHEST_UNLOCK },
       {
         resourceId: 'mosh-paw',
         amount: 1,
@@ -194,7 +197,4 @@ export const LIST_CHEST: ChestDefinition[] = [
     ],
   },
 ];
-function getResourceName(resourceId: string) {
-  throw new Error('Function not implemented.');
-}
 

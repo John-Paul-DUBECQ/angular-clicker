@@ -2,6 +2,7 @@ import { Injectable, Optional } from '@angular/core';
 import { Mission, MissionObjectiveType, MissionSaveData, MissionSlot, MissionSlotView,
   MISSION_REROLL_COOLDOWN_SECONDS, MISSION_SLOT_COOLDOWN_SECONDS, MAX_MISSION_SLOTS } from '../missions/mission.model';
 import { ResourcesService } from './resources.service';
+import { RewardService } from '../reward';
 import { UnlockContext, UnlockMethod } from '../unlocks/unlock-method';
 import { MONSTER_WORKER_INDEX } from '../unlocks/monster-unlock';
 import { POWER_WORKER_INDEX } from '../unlocks/worker-indexes';
@@ -66,6 +67,7 @@ export class MissionStateService {
 
   constructor(
     private resources: ResourcesService,
+    private rewards: RewardService,
     @Optional() private kitchen?: KitchenStateService
   ) {}
 
@@ -274,7 +276,7 @@ export class MissionStateService {
         mission.ticketReward,
         this.kitchen?.getModifiers().ticketRewardMultiplier ?? 1
       );
-      this.resources.addResource('ticket', ticketReward);
+      this.rewards.grant({ resources: [{ resourceId: 'ticket', amount: ticketReward }] });
       slot.lastReward = ticketReward;
       slot.mission = null;
       slot.cooldownEndsAt = Date.now() + MISSION_SLOT_COOLDOWN_SECONDS * 1000;

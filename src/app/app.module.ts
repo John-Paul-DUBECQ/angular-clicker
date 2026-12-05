@@ -5,6 +5,8 @@ import { CommonModule } from '@angular/common';
 import { AppRoutingModule } from './app-routing.module';
 import { AppComponent } from './app.component';
 import { GameService } from "./models/game/game.service";
+import { RESPECT_CREDIT } from './models/reward';
+import { PrimeStateService } from './models/primes/prime-state.service';
 import { provideHttpClient, withInterceptorsFromDi } from "@angular/common/http";
 import { WorkerAreaComponent } from './worker-area/worker-area.component';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
@@ -45,6 +47,7 @@ import { NgScrollbarModule } from 'ngx-scrollbar';
     ],
     providers: [
         GameService,
+        { provide: RESPECT_CREDIT, useExisting: PrimeStateService },
         provideHttpClient(withInterceptorsFromDi()),
     ],
     bootstrap: [AppComponent],

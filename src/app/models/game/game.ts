@@ -17,6 +17,7 @@ import type { KitchenView } from "../kitchen/dish.model";
 import type { PrimeBoardView } from "../primes/prime.model";
 import type { FeatureColorSettings } from "../feature-colors";
 import type { MusicView } from "../music/music.model";
+import type { QuestView } from "../quests/quest.model";
 
 /**
  * Vue agrégée du jeu pour l'UI. Les données réelles sont dans Resources, WorkerState, ShopState, PowerState.
@@ -112,4 +113,5 @@ export class Game {
     showCriticalHitNumbers?: boolean;
     /** Couleurs des fonctionnalités et des tags de maisons. */
     featureColors?: FeatureColorSettings;
+    quests?: QuestView[];
 }

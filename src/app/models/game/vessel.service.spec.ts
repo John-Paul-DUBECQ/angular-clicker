@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { MonsterStateService } from './monster-state.service';
 import { PowerStateService } from './power-state.service';
 import { ResourcesService } from './resources.service';
-import { VesselRewardNotificationService } from './vessel-reward-notification.service';
+import { RewardService } from '../reward';
 import { VesselService } from './vessel.service';
 import { WorkerStateService } from './worker-state.service';
 import { HouseStateService } from './house-state.service';
@@ -29,7 +29,7 @@ describe('VesselService', () => {
         { provide: WorkerStateService, useValue: {} },
         { provide: PowerStateService, useValue: {} },
         { provide: MonsterStateService, useValue: {} },
-        { provide: VesselRewardNotificationService, useValue: {} },
+        { provide: RewardService, useValue: { grant: () => ({ gold: 0, essence: 0, resources: [] }) } },
         { provide: HouseStateService, useValue: { getVesselUpgradeBonuses: () => ({ rewardMultiplier: 1, spawnIntervalFactor: 1 }) } },
         { provide: ShopStateService, useValue: { getUnlockBonus: () => 0.5 } },
       ],

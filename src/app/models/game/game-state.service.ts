@@ -33,7 +33,13 @@ import { isExplorerUnlocked } from '../unlocks/explorer-unlock';
 import { HOUSE_LEVEL_REQUIRED } from '../unlocks/house-unlock';
 import { MissionSaveData } from '../missions/mission.model';
 import { MissionStateService } from './mission-state.service';
-import { UnlockContext } from '../unlocks/unlock-method';
+import {
+  CAMPAIGN_TIERS_COUNTER,
+  MONSTER_KILLS_COUNTER,
+  UnlockContext,
+} from '../unlocks/unlock-method';
+import { QuestStateService } from '../quests/quest-state.service';
+import { QuestSaveData } from '../quests/quest.model';
 import { listResourceTrade } from '../list-resource-trade';
 import {
   getMaxResourceTradeQuantity,
@@ -44,7 +50,7 @@ import { LotteryStateService } from './lottery-state.service';
 import { LOTTERY_UNLOCK_METHOD } from '../monsters/lottery.model';
 import { areEggsUnlocked, isEggResourceId } from '../monsters/egg.model';
 import { ResourceReward } from '../resource';
-import { MonsterRewardNotificationService } from './monster-reward-notification.service';
+import { GameReward, RewardService, hasRewardGain } from '../reward';
 import { KitchenSaveData, KitchenStateService } from '../kitchen/kitchen-state.service';
 import { KITCHEN_EXPLORER_INDEX } from '../kitchen/kitchen-unlock';
 import { PrimeStateService } from '../primes/prime-state.service';
@@ -101,6 +107,7 @@ export interface SaveData {
   familiars?: FamiliarSaveData;
   lotteryLastActivation?: number;
   lotteryUnlockNotified?: boolean;
+  bonusLuck?: number;
   navigationNotificationState?: NavigationNotificationState;
   missions?: MissionSaveData;
   resourceTradeCounts?: Record<string, number>;
@@ -111,6 +118,7 @@ export interface SaveData {
   primes?: PrimeSaveData;
   featureColors?: FeatureColorSettings;
   music?: MusicSaveData;
+  quests?: QuestSaveData;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -148,11 +156,12 @@ export class GameStateService {
     private lotteryState: LotteryStateService,
     private vesselState: VesselService,
     private missionState: MissionStateService,
-    private monsterRewardNotify: MonsterRewardNotificationService,
+    private rewards: RewardService,
     private kitchen: KitchenStateService,
     private primeState: PrimeStateService,
     private familiarState: FamiliarStateService,
-    private music: MusicStateService
+    private music: MusicStateService,
+    private questState: QuestStateService
   ) {
     this.monsterState.setNowProvider(() => (this.catchingUp ? this.simulatedNow : Date.now()));
     this.startTickLoop();
@@ -214,7 +223,23 @@ export class GameStateService {
       getPlannedCombatWins: (combatId) => this.monsterState.getPlannedCombatWinCount(combatId),
       getRespect: () => this.primeState.getRespect(),
       getFamiliarLevel: (monsterId) => this.familiarState.getLevel(monsterId),
+      getCounter: (counterId) => this.getProfileCounter(counterId),
+      getQuestCompleted: (questId) => this.questState.isClaimed(questId),
     };
+  }
+
+  private getProfileCounter(counterId: string): number {
+    if (counterId === MONSTER_KILLS_COUNTER) {
+      return Object.values(this.monsterState.getKillCounts()).reduce((total, count) => total + count, 0);
+    }
+    if (counterId.startsWith(`${MONSTER_KILLS_COUNTER}:`)) {
+      const monsterId = counterId.slice(MONSTER_KILLS_COUNTER.length + 1);
+      return this.monsterState.getKillCounts()[monsterId] ?? 0;
+    }
+    if (counterId === CAMPAIGN_TIERS_COUNTER) {
+      return Object.values(this.monsterState.getPlannedCombatWins()).filter((wins) => wins >= 1).length;
+    }
+    return this.questState.getCounter(counterId);
   }
 
   private isPrimeBoardUnlocked(): boolean {
@@ -248,7 +273,7 @@ export class GameStateService {
     if (capped) ticks = MAX_CATCH_UP_TICKS;
 
     const batchRewards = ticks >= TICKS_PER_SECOND;
-    if (batchRewards) this.monsterRewardNotify.beginBatch();
+    if (batchRewards) this.rewards.beginBatch();
     this.catchingUp = true;
     let monsterDied = false;
     try {
@@ -258,7 +283,7 @@ export class GameStateService {
       }
     } finally {
       this.catchingUp = false;
-      if (batchRewards) this.monsterRewardNotify.endBatch();
+      if (batchRewards) this.rewards.endBatch();
     }
 
     this.lastTickAt = capped ? now : this.lastTickAt + ticks * TICK_MS;
@@ -315,6 +340,8 @@ export class GameStateService {
       this.workerState.getBaseProductionPerSecond()
     );
     this.music.tick(this.primeNow());
+    const playingSongId = this.music.getPlayingSongId();
+    if (playingSongId) this.questState.addMusicSeconds(playingSongId, TICK_MS / 1000);
     const musicSpawn = this.music.getModifiers().constantMonsters ? 1000 : 1;
     this.monsterState.tick(
       workers,
@@ -520,6 +547,7 @@ export class GameStateService {
           .map((merchant) => ({ id: merchant.id, name: merchant.name })),
         this.lotteryView().luck
       ),
+      quests: this.questState.getView(this.getUnlockContext()),
     };
   }
 
@@ -881,8 +909,17 @@ export class GameStateService {
 
   cookDish(dishId: string): boolean {
     const cooked = this.kitchen.cook(dishId, this.getUnlockContext());
-    if (cooked) this.saveToLocalStorage();
+    if (cooked) {
+      this.questState.recordDish();
+      this.saveToLocalStorage();
+    }
     return cooked;
+  }
+
+  claimQuest(questId: string): boolean {
+    const claimed = this.questState.claim(questId, this.getUnlockContext());
+    if (claimed) this.saveToLocalStorage();
+    return claimed;
   }
 
   useDish(dishId: string): boolean {
@@ -969,7 +1006,8 @@ export class GameStateService {
   clickVessel(instanceId: string): void {
     const workers = this.workerState.getWorkers();
     const workersAvailable = this.workerState.getWorkersAvailable();
-    this.vesselState.clickVessel(instanceId, workers, workersAvailable, this.getShopMult);
+    const collected = this.vesselState.clickVessel(instanceId, workers, workersAvailable, this.getShopMult);
+    if (collected) this.questState.recordVesselClick();
   }
 
   startPlannedCombat(combatId: string): boolean {
@@ -1232,23 +1270,27 @@ export class GameStateService {
     return { count: Math.max(0, count), duration: Math.max(0, duration) };
   }
 
-  activateLottery(): ResourceReward[] | null {
-    const rewards = this.lotteryState.tryActivate(
+  activateLottery(): GameReward | null {
+    const reward = this.lotteryState.tryActivate(
       this.getUnlockContext(),
       this.monsterState.getSelectedBiome()
     );
-    if (!rewards) return null;
-    if (rewards.length > 0) {
-      this.monsterRewardNotify.notifyReward(0, 0, rewards, 'Loterie !');
+    if (!reward) return null;
+    if (hasRewardGain(reward)) {
+      this.rewards.grant(reward, { notify: true, title: 'Loterie !' });
     }
     this.saveToLocalStorage();
-    return rewards;
+    return reward;
   }
 
   openLotteryChest(chestId: string): boolean {
-    const reward = this.lotteryState.openChest(this.getUnlockContext(), chestId);
+    const reward = this.lotteryState.openChest(
+      this.getUnlockContext(),
+      chestId,
+      this.monsterState.getSelectedBiome()
+    );
     if (!reward) return false;
-    this.monsterRewardNotify.notifyReward(0, 0, [reward], 'Coffre ouvert !');
+    this.rewards.grant(reward, { notify: true, title: 'Coffre ouvert !' });
     this.saveToLocalStorage();
     return true;
   }
@@ -1329,6 +1371,7 @@ export class GameStateService {
         familiars: this.familiarState.getSaveData(),
         lotteryLastActivation: this.lotteryState.getLastActivation(),
         lotteryUnlockNotified: this.lotteryUnlockNotified,
+        bonusLuck: this.resources.getBonusLuck(),
         navigationNotificationState: this.getNavigationNotificationState(),
         missions: this.missionState.getSaveData(),
         resourceTradeCounts: this.resourceTradeCounts,
@@ -1339,6 +1382,7 @@ export class GameStateService {
         primes: this.primeState.getSaveData(),
         featureColors: this.featureColors,
         music: this.music.getSaveData(),
+        quests: this.questState.getSaveData(),
       };
       const dataStr = JSON.stringify(saveData);
       localStorage.setItem('clickerGameSave', dataStr);
@@ -1376,6 +1420,7 @@ export class GameStateService {
       this.monsterState.setPlannedCombatCooldownEnds(saveData.plannedCombatCooldownEnds);
       this.lotteryState.setLastActivation(saveData.lotteryLastActivation);
       this.lotteryUnlockNotified = saveData.lotteryUnlockNotified === true;
+      this.resources.setBonusLuck(saveData.bonusLuck ?? 0);
       this.navigationNotificationState = this.normalizeNavigationNotificationState(
         saveData.navigationNotificationState
       );
@@ -1390,6 +1435,7 @@ export class GameStateService {
       });
       this.primeState.setSaveData(saveData.primes);
       this.music.setSaveData(saveData.music);
+      this.questState.setSaveData(saveData.quests);
       this.featureColors = mergeFeatureColors(saveData.featureColors);
     } catch (e) {
       console.error('Failed to load from localStorage:', e);
@@ -1422,6 +1468,7 @@ export class GameStateService {
       familiars: this.familiarState.getSaveData(),
       lotteryLastActivation: this.lotteryState.getLastActivation(),
       lotteryUnlockNotified: this.lotteryUnlockNotified,
+      bonusLuck: this.resources.getBonusLuck(),
       navigationNotificationState: this.getNavigationNotificationState(),
       missions: this.missionState.getSaveData(),
       resourceTradeCounts: this.resourceTradeCounts,
@@ -1431,6 +1478,8 @@ export class GameStateService {
       kitchenBuffEndsAt: this.getKitchenSaveData().buffEndsAt,
       primes: this.primeState.getSaveData(),
       featureColors: this.featureColors,
+      music: this.music.getSaveData(),
+      quests: this.questState.getSaveData(),
     };
 
     const dataStr = JSON.stringify(saveData, null, 2);
@@ -1481,6 +1530,7 @@ export class GameStateService {
       this.monsterState.setPlannedCombatCooldownEnds(saveData.plannedCombatCooldownEnds);
       this.lotteryState.setLastActivation(saveData.lotteryLastActivation);
       this.lotteryUnlockNotified = saveData.lotteryUnlockNotified === true;
+      this.resources.setBonusLuck(saveData.bonusLuck ?? 0);
       this.navigationNotificationState = this.normalizeNavigationNotificationState(
         saveData.navigationNotificationState
       );
@@ -1495,6 +1545,7 @@ export class GameStateService {
       });
       this.primeState.setSaveData(saveData.primes);
       this.music.setSaveData(saveData.music);
+      this.questState.setSaveData(saveData.quests);
       this.featureColors = mergeFeatureColors(saveData.featureColors);
 
       return true;

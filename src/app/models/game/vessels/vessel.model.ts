@@ -1,5 +1,5 @@
 import { Monster } from '../../monsters/monster.model';
-import { ResourceReward } from '../../resource';
+import { GameReward } from '../../reward';
 import { UnlockMethod } from '../../unlocks/unlock-method';
 
 /** Type de récompense au clic sur un vaisseau. Null : seulement les ressources. */
@@ -23,8 +23,8 @@ export interface Vessel {
   rewardValue?: number;
   /** Chance 0–1 de faire apparaître un mob spécial au clic (pour rewardType 'spawnMonster'). */
   probabilityToSpawnMonster?: number;
-  /** Ressource propre au vaisseau, obtenue lorsqu'on clique dessus. */
-  resourceReward?: ResourceReward[];
+  /** Butin du clic : or, essence, chance, respect et ressources. */
+  reward?: GameReward;
   /** Monstre à faire spawner (optionnel, sinon spawn normal). */
   monster?: Monster | null;
 }

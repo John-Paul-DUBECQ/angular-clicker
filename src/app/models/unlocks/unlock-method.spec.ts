@@ -49,4 +49,40 @@ describe('UnlockMethod', () => {
     expect(method.getWorkerLevelRequirement(2)).toBe(10);
     expect(method.getWorkerLevelRequirement(1)).toBeUndefined();
   });
+
+  it('distingue un total de profil et un compteur qui part de zéro', () => {
+    const totals: Record<string, number> = { 'monster-kills': 12 };
+    const profile: UnlockContext = {
+      ...context,
+      getCounter: (counterId) => totals[counterId] ?? 0,
+    };
+    const fresh: UnlockContext = {
+      ...profile,
+      counterBaselines: { 'monster-kills': 12 },
+    };
+
+    expect(UnlockMethod.monsterKills(10).isUnlocked(profile)).toBeTrue();
+    expect(UnlockMethod.monsterKills(10).getProgress(profile)[0].current).toBe(12);
+    expect(UnlockMethod.monsterKills(5, 'since-start').isUnlocked(profile)).toBeFalse();
+    totals['monster-kills'] = 16;
+    expect(UnlockMethod.monsterKills(5, 'since-start').isUnlocked(fresh)).toBeFalse();
+    totals['monster-kills'] = 17;
+    expect(UnlockMethod.monsterKills(5, 'since-start').isUnlocked(fresh)).toBeTrue();
+    expect(UnlockMethod.monsterKills(5, 'since-start').getProgress(fresh)[0].current).toBe(5);
+  });
+
+  it('réunit plusieurs conditions', () => {
+    const combined = UnlockMethod.all(
+      UnlockMethod.monsterKills(1),
+      UnlockMethod.workerLevel(2, 10, 'Mineur 10')
+    );
+    const profile: UnlockContext = {
+      ...context,
+      getCounter: () => 1,
+    };
+
+    expect(combined.isUnlocked(profile)).toBeTrue();
+    expect(combined.getProgress(profile).length).toBe(2);
+    expect(combined.getSinceStartCounterIds()).toEqual([]);
+  });
 });

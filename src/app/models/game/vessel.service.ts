@@ -3,11 +3,10 @@ import { WorkerAutoData } from '../worker-auto-model';
 import { Vessel } from './vessels/vessel.model';
 import { listVessel } from './vessels/list-vessel';
 import { isVesselUnlocked, getVesselUpgradeStats } from '../unlocks/vessel';
-import { ResourcesService } from './resources.service';
 import { GetShopMultiplierForWorker, WorkerStateService } from './worker-state.service';
 import { PowerStateService } from './power-state.service';
 import { MonsterStateService } from './monster-state.service';
-import { VesselRewardNotificationService } from './vessel-reward-notification.service';
+import { GameReward, RewardService } from '../reward';
 import { HouseStateService } from './house-state.service';
 import { ShopStateService } from './shop-state.service';
 import { MissionStateService } from './mission-state.service';
@@ -58,11 +57,10 @@ export class VesselService {
   private lastWorkersAvailable: WorkerAutoData[] = [];
 
   constructor(
-    private resources: ResourcesService,
+    private rewards: RewardService,
     private workerState: WorkerStateService,
     private powerState: PowerStateService,
     private monsterState: MonsterStateService,
-    private vesselRewardNotify: VesselRewardNotificationService,
     private houseState: HouseStateService,
     private shopState: ShopStateService,
     private missionState: MissionStateService,
@@ -170,28 +168,22 @@ export class VesselService {
     const { rewardMultiplier: geometerRewardMultiplier } = getVesselUpgradeStats(workers, workersAvailable);
     const houseBonuses = this.houseState.getVesselUpgradeBonuses();
     const rewardMultiplier = geometerRewardMultiplier * houseBonuses.rewardMultiplier;
-    const resources = (v.resourceReward ?? []).map((reward) => ({
-      ...reward,
-      amount: Math.max(1, Math.floor(reward.amount * rewardMultiplier)),
-    }));
-    resources.forEach((reward) => this.resources.addResource(reward.resourceId, reward.amount));
-    const notification: { gold?: number; resources: typeof resources; message?: string } = { resources };
+    let gold: number | undefined;
+    let message: string | undefined;
     switch (v.rewardType) {
       case null:
         break;
       case 'clicks': {
         const base = this.workerState.getBaseProductionPerSecond();
         const mult = 0.65 + Math.random() * 0.7;
-        const amount = Math.max(1, Math.floor(base * (v.rewardValue ?? 10) * mult * rewardMultiplier));
-        this.resources.addClicks(amount);
-        notification.gold = amount;
+        gold = Math.max(1, Math.floor(base * (v.rewardValue ?? 10) * mult * rewardMultiplier));
         break;
       }
       case 'tempBonus': {
         const durationBase = v.rewardValue ?? 30;
         const duration = Math.max(1, Math.floor(durationBase * rewardMultiplier));
         this.powerState.applyDamageBuff(2, duration);
-        notification.message = `Dégâts x2 pendant ${duration} s`;
+        message = `Dégâts x2 pendant ${duration} s`;
         break;
       }
       case 'spawnMonster': {
@@ -199,13 +191,21 @@ export class VesselService {
           const chance = v.probabilityToSpawnMonster ?? 1;
           if (Math.random() < chance) {
             this.monsterState.forceSpawnNext(workers, workersAvailable, getShopMult);
-            notification.message = 'Un monstre apparaît !';
+            message = 'Un monstre apparaît !';
           }
         }
         break;
       }
     }
-    this.vesselRewardNotify.notifyReward(notification);
+    const reward = this.scaleReward(v.reward ?? {}, rewardMultiplier);
+    const fromProduction = reward.goldMode === 'production';
+    const fixedGold = (gold ?? 0) + (fromProduction ? 0 : (reward.gold ?? 0));
+    this.rewards.grant({
+      ...reward,
+      gold: fromProduction ? reward.gold : (fixedGold > 0 ? fixedGold : undefined),
+      clicks: (reward.clicks ?? 0) + (fromProduction ? (gold ?? 0) : 0) || undefined,
+      message: [message, reward.message].filter((line) => !!line).join(' ') || undefined,
+    }, { notify: true, title: 'Récompense !' });
     return true;
   }
 
@@ -225,6 +225,24 @@ export class VesselService {
         topPercent: a.topPercent,
       };
     });
+  }
+
+  private scaleReward(reward: GameReward, multiplier: number): GameReward {
+    const scale = (value: number | undefined): number | undefined =>
+      value == null ? undefined : Math.max(1, Math.floor(value * multiplier));
+    return {
+      gold: scale(reward.gold),
+      goldMode: reward.goldMode,
+      clicks: scale(reward.clicks),
+      essence: scale(reward.essence),
+      luck: scale(reward.luck),
+      respect: scale(reward.respect),
+      resources: (reward.resources ?? []).map((entry) => ({
+        resourceId: entry.resourceId,
+        amount: Math.max(1, Math.floor(entry.amount * multiplier)),
+      })),
+      message: reward.message,
+    };
   }
 
   private eligibleVessels(): Vessel[] {

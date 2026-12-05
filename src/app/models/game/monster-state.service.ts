@@ -6,7 +6,7 @@ import { isMonsterUnlocked, MONSTER_WORKER_INDEX } from '../unlocks/monster-unlo
 import { UnlockContext } from '../unlocks/unlock-method';
 import { ResourcesService } from './resources.service';
 import { GetShopMultiplierForWorker, WorkerStateService } from './worker-state.service';
-import { MonsterRewardNotificationService } from './monster-reward-notification.service';
+import { RewardService } from '../reward';
 import { EssenceShopStateService } from './essence-shop-state.service';
 import { ResourceReward } from '../resource';
 import { listPlannedCombat } from '../monsters/list-planned-combat';
@@ -121,7 +121,7 @@ export class MonsterStateService {
   constructor(
     private resources: ResourcesService,
     private workerState: WorkerStateService,
-    private rewardNotify: MonsterRewardNotificationService,
+    private rewards: RewardService,
     private essenceShopState: EssenceShopStateService,
     private missionState: MissionStateService,
     private lotteryState: LotteryStateService,
@@ -307,10 +307,9 @@ export class MonsterStateService {
     }
 
     const trapRewards = trapEncounter.rewards.map((reward) => this.scaleResourceReward(reward));
-    trapRewards.forEach((reward) => this.resources.addResource(reward.resourceId, reward.amount));
+    this.rewards.grant({ resources: trapRewards }, { notify: true });
     this.missionState.recordTrapUse();
     this.plannedCombatCooldownEnds[id] = this.now() + this.getPlannedCombatCooldownMs(combat);
-    this.rewardNotify.notifyReward(0, 0, trapRewards);
     return true;
   }
 
@@ -568,14 +567,11 @@ export class MonsterStateService {
     ));
     const gainsCompensation = Math.floor(0.5 * this.maxHp * lootMult);
     const totalGold = goldReward + gainsCompensation;
-    this.resources.addClicks(totalGold);
-
     const essenceBase = MONSTER_ESSENCE_BASE * Math.min(encounterDifficulty / 2, 2) * lootMult;
     const essenceReward = Math.max(0, Math.floor(
       essenceBase * difficultyTime * this.essenceShopState.getEssenceMultiplier()
       * this.getKitchenModifiers().essenceDropMultiplier
     ) + this.essenceShopState.getFlatEssence());
-    this.resources.addMonsterEssence(essenceReward);
 
     const dropsMultiplier = (1 + (this.unlockUpgrades?.getBonus('monster', 'drops') ?? 0))
       * this.getKitchenModifiers().resourceDropMultiplier;
@@ -583,18 +579,20 @@ export class MonsterStateService {
       resourceId: drop.resourceId,
       amount: Math.floor(drop.amount * dropsMultiplier) * lootMult
         + (Math.random() < ((drop.amount * dropsMultiplier) % 1) ? lootMult : 0),
-  }));
-    resourceRewards.forEach((reward) => this.resources.addResource(reward.resourceId, reward.amount));
+    }));
     const context = this.getUnlockContext(workers, workersAvailable);
-    const chestRewards = this.lotteryState.tryDropFromMonster(context);
-    const eggRewards = this.lotteryState.tryDropEgg(monster, context);
-    const bonusRewards = chestRewards.concat(eggRewards);
-    this.rewardNotify.notifyReward(
-      totalGold,
-      essenceReward,
-      resourceRewards.concat(bonusRewards),
-      chestRewards.length > 0 ? 'Récompense et coffre !' : undefined
-    );
+    const bonusRewards = this.lotteryState.tryDropFromMonster(context)
+      .concat(this.lotteryState.tryDropEgg(monster, context));
+    this.rewards.grant({
+      gold: totalGold,
+      essence: essenceReward,
+      resources: resourceRewards.concat(bonusRewards),
+    }, {
+      notify: true,
+      title: bonusRewards.some((reward) => reward.resourceId.startsWith('chest'))
+        ? 'Récompense et coffre !'
+        : undefined,
+    });
   }
 
   private onPlannedCombatKill(
@@ -610,26 +608,27 @@ export class MonsterStateService {
     this.plannedCombatWins[combatId] = (this.plannedCombatWins[combatId] ?? 0) + 1;
     this.missionState.recordPlannedMission();
     this.plannedCombatCooldownEnds[combatId] = this.now() + this.getPlannedCombatCooldownMs(combat);
-    const clicks = Math.max(0, reward.clicks ?? 0);
+    const clicks = Math.max(0, reward.clicks ?? reward.gold ?? 0);
     const essence = scaleResourceAmount(Math.max(0, reward.essence ?? 0), this.getKitchenModifiers().essenceDropMultiplier);
     const resources = (reward.resources ?? []).map((entry) => this.scaleResourceReward(entry));
     const context = this.getUnlockContext(workers, workersAvailable);
-    const chestRewards = this.lotteryState.tryDropFromMonster(context);
-    const eggRewards: ResourceReward[] = [];
+    const bonusRewards = this.lotteryState.tryDropFromMonster(context);
     combat.enemies.forEach((enemy) => {
       const monster = listMonster.find((entry) => entry.name === enemy.name);
-      this.lotteryState.tryDropEgg(monster, context).forEach((reward) => eggRewards.push(reward));
+      this.lotteryState.tryDropEgg(monster, context).forEach((drop) => bonusRewards.push(drop));
     });
-    this.resources.addClicks(clicks);
-    this.resources.addMonsterEssence(essence);
-    resources.forEach((entry) => this.resources.addResource(entry.resourceId, entry.amount));
-    const bonusRewards = chestRewards.concat(eggRewards);
-    this.rewardNotify.notifyReward(
-      clicks,
+    this.rewards.grant({
+      gold: clicks,
       essence,
-      resources.concat(bonusRewards),
-      chestRewards.length > 0 ? 'Récompense et coffre !' : undefined
-    );
+      luck: reward.luck,
+      respect: reward.respect,
+      resources: resources.concat(bonusRewards),
+    }, {
+      notify: true,
+      title: bonusRewards.some((drop) => drop.resourceId.startsWith('chest'))
+        ? 'Récompense et coffre !'
+        : undefined,
+    });
   }
 
   private getKitchenModifiers() {

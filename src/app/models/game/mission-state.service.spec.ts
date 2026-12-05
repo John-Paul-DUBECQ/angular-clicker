@@ -1,5 +1,6 @@
 import { MissionStateService } from './mission-state.service';
 import { ResourcesService } from './resources.service';
+import { RewardService } from '../reward';
 import { MissionSaveData } from '../missions/mission.model';
 import { UnlockContext } from '../unlocks/unlock-method';
 import { EXPLORER_WORKER_INDEX } from '../unlocks/explorer-unlock';
@@ -12,7 +13,7 @@ describe('MissionStateService', () => {
     jasmine.clock().install();
     jasmine.clock().mockDate(new Date(60000));
     resources = new ResourcesService();
-    missions = new MissionStateService(resources);
+    missions = new MissionStateService(resources, new RewardService(resources));
     spyOn(Math, 'random').and.returnValue(0);
   });
 

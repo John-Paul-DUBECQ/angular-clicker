@@ -60,6 +60,10 @@ export class MusicStateService {
     return MUSIC_UNLOCK.isUnlocked(context);
   }
 
+  getPlayingSongId(): string | null {
+    return this.active?.songId ?? null;
+  }
+
   play(songId: string, now: number, context: UnlockContext): boolean {
     this.tick(now);
     if (!this.isUnlocked(context) || this.active) return false;

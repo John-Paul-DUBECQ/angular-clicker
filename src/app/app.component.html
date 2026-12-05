@@ -1170,6 +1170,7 @@
         <button type="button" role="tab" [attr.aria-selected]="settingsTab === 'lore'" [class.settings-tabs__item--active]="settingsTab === 'lore'" (click)="setSettingsTab('lore')">Lore</button>
         <button type="button" role="tab" [attr.aria-selected]="settingsTab === 'resources'" [class.settings-tabs__item--active]="settingsTab === 'resources'" (click)="setSettingsTab('resources')">Ressources</button>
         <button type="button" role="tab" [attr.aria-selected]="settingsTab === 'bestiary'" [class.settings-tabs__item--active]="settingsTab === 'bestiary'" (click)="setSettingsTab('bestiary')">Bestiaire</button>
+        <button type="button" role="tab" [attr.aria-selected]="settingsTab === 'quests'" [class.settings-tabs__item--active]="settingsTab === 'quests'" (click)="setSettingsTab('quests')">Quêtes</button>
         <button type="button" role="tab" [attr.aria-selected]="settingsTab === 'stats'" [class.settings-tabs__item--active]="settingsTab === 'stats'" (click)="setSettingsTab('stats')">Statistiques</button>
         <button type="button" role="tab" [attr.aria-selected]="settingsTab === 'options'" [class.settings-tabs__item--active]="settingsTab === 'options'" (click)="setSettingsTab('options')">Options</button>
       </nav>
@@ -1263,6 +1264,62 @@
                 </article>
               }
             </div>
+            <h3 class="settings-section__title">Vaisseaux</h3>
+            <div class="settings-bestiary">
+              @for (vessel of bestiaryVessels; track vessel.id) {
+                <article class="settings-bestiary__item">
+                  <div class="settings-bestiary__heading">
+                    <strong>{{ vessel.name }}</strong>
+                    <mat-icon
+                      [matTooltip]="getVesselLootTooltip(vessel)"
+                      matTooltipClass="chest-tooltip"
+                      aria-label="Butin"
+                      class="info-icon">
+                      info
+                    </mat-icon>
+                  </div>
+                  <p>{{ vessel.description }}</p>
+                  <div class="settings-bestiary__meta">Apparition : {{ vesselSpawnPercent(vessel) }}%</div>
+                </article>
+              }
+            </div>
+          </section>
+        }
+        @if (settingsTab === 'quests') {
+          <section class="settings-section">
+            <h3 class="settings-section__title">Quêtes</h3>
+            @if ((game.quests ?? []).length > 0) {
+              <div class="settings-quests">
+                @for (quest of game.quests; track quest.id) {
+                  <article class="settings-quest" [class.settings-quest--pinned]="quest.pinned" [class.settings-quest--claimed]="quest.claimed">
+                    <div class="settings-quest__heading">
+                      <strong>{{ quest.name }}</strong>
+                      @if (quest.pinned) {
+                        <span class="settings-quest__pin">Quête principale</span>
+                      }
+                    </div>
+                    <p>{{ quest.description }}</p>
+                    @for (objective of quest.objectives; track objective.description) {
+                      <div class="settings-quest__objective">
+                        <span>{{ objective.description }}</span>
+                        <span>{{ objective.currentLabel }} / {{ objective.targetLabel }}</span>
+                        <div><i [style.width.%]="objective.target > 0 ? (100 * objective.current / objective.target > 100 ? 100 : 100 * objective.current / objective.target) : 0"></i></div>
+                      </div>
+                    }
+                    <div class="settings-quest__footer">
+                      <span>Récompense : {{ quest.rewardLabel }}</span>
+                      @if (quest.claimed) {
+                        <span>Récupérée</span>
+                      } @else if (quest.claimable) {
+                        <button type="button" (click)="claimQuest(quest.id)">Récupérer</button>
+                      }
+                    </div>
+                  </article>
+                }
+              </div>
+            } @else {
+              <p class="settings-section__empty">Aucune quête pour le moment.</p>
+            }
           </section>
         }
         @if (settingsTab === 'stats') {

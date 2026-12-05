@@ -8,15 +8,15 @@ import { WorkerAuto } from './models/worker-auto-model';
 import { Power } from './models/powers/power.model';
 import { EssenceShopItem } from './models/essence-shop-item';
 import { House } from './models/house';
-import { ResourceReward, ResourceStock } from './models/resource';
+import { ResourceStock } from './models/resource';
 import { DishIngredientView, DishView } from './models/kitchen/dish.model';
 import { FormatNumberPipe, formatNumberValue } from './pipes/format-number.pipe';
-import { MonsterRewardNotificationService } from './models/game/monster-reward-notification.service';
-import { VesselRewardNotificationService } from './models/game/vessel-reward-notification.service';
-import type { VesselReward } from './models/game/vessel-reward-notification.service';
+import { RewardNotice, RewardService, hasRewardGain } from './models/reward';
 import { LoreNotificationService, LorePayload } from './models/lore/lore-notification.service';
 import { listMonster } from './models/monsters/list-monster';
 import { Monster } from './models/monsters/monster.model';
+import { listVessel } from './models/game/vessels/list-vessel';
+import { Vessel } from './models/game/vessels/vessel.model';
 import { MONSTER_ZONES, MonsterBiomeId, MonsterZoneId } from './models/monsters/monster-biome.model';
 import { plannedCombatCount } from './models/monsters/list-planned-combat';
 import { FamiliarActionView, FamiliarView } from './models/monsters/familiar.model';
@@ -71,7 +71,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   /** Popup paramètres / récap global. */
   settingsVisible = false;
-  settingsTab: 'items' | 'lore' | 'resources' | 'bestiary' | 'stats' | 'options' = 'items';
+  settingsTab: 'items' | 'lore' | 'resources' | 'bestiary' | 'quests' | 'stats' | 'options' = 'items';
 
   /** Timestamp du début de la session (ms). */
   private sessionStartTime = Date.now();
@@ -122,7 +122,6 @@ export class AppComponent implements OnInit, OnDestroy {
   collapsedHouseIds: { [houseId: string]: boolean } = {};
   importError = false;
   private rewardSub: Subscription | null = null;
-  private vesselRewardSub: Subscription | null = null;
   private loreSub: Subscription | null = null;
   private loreQueue: LorePayload[] = [];
   lottery: any;
@@ -179,8 +178,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   constructor(
     private gameState: GameStateService,
-    private monsterRewardNotify: MonsterRewardNotificationService,
-    private vesselRewardNotify: VesselRewardNotificationService,
+    private rewards: RewardService,
     private loreNotify: LoreNotificationService,
     private cdr: ChangeDetectorRef
   ) {
@@ -195,8 +193,7 @@ export class AppComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.refreshGameState();
     this.refreshInterval = setInterval(() => this.refreshGameState(), 500);
-    this.rewardSub = this.monsterRewardNotify.reward$.subscribe((r) => this.showMonsterReward(r));
-    this.vesselRewardSub = this.vesselRewardNotify.reward$.subscribe((r) => this.showVesselReward(r));
+    this.rewardSub = this.rewards.reward$.subscribe((reward) => this.showReward(reward));
     this.startVesselSmoothTick();
     this.loreSub = this.loreNotify.lore$.subscribe((payload) => this.enqueueOrShowLore(payload));
 
@@ -217,7 +214,6 @@ export class AppComponent implements OnInit, OnDestroy {
       cancelAnimationFrame(this.vesselAnimationFrame);
     }
     this.rewardSub?.unsubscribe();
-    this.vesselRewardSub?.unsubscribe();
     this.loreSub?.unsubscribe();
   }
 
@@ -271,48 +267,20 @@ export class AppComponent implements OnInit, OnDestroy {
     return `translate3d(${centerX - 40}px, -50%, 0)`;
   }
 
-  private showMonsterReward(reward: {
-    gold: number;
-    essence: number;
-    resources: ResourceReward[];
-    title?: string;
-  }): void {
-    const goldStr = formatNumberValue(reward.gold, 0);
-    const essenceStr = formatNumberValue(reward.essence, 0);
-    const goldLine = reward.gold > 0 ? `<p>+${goldStr} clics</p>` : '';
-    const essenceLine = reward.essence > 0 ? `<p>+${essenceStr} essence</p>` : '';
-    const resourceLines = reward.resources
-      .map((resource) => `<p>+${formatNumberValue(resource.amount, 0)} ${this.getResourceName(resource.resourceId)}</p>`)
-      .join('');
-    Swal.fire({
-      title: reward.title || 'Récompense !',
-      html: `${goldLine}${essenceLine}${resourceLines}`,
-      timer: 2000,
-      timerProgressBar: true,
-      showConfirmButton: false,
-      position: 'bottom-end',
-      backdrop: false,
-      customClass: {
-        popup: 'reward-toast',
-        container: 'reward-toast-container',
-      },
-    });
-  }
-
-  private showVesselReward(reward: VesselReward): void {
+  private showReward(reward: RewardNotice): void {
     const parts: string[] = [];
-    if (reward.gold != null && reward.gold > 0) {
-      parts.push(`<p>+${formatNumberValue(reward.gold, 0)} clics</p>`);
-    }
-    (reward.resources ?? []).forEach((resource) => {
+    if (reward.gold > 0) parts.push(`<p>+${formatNumberValue(reward.gold, 0)} clics</p>`);
+    if (reward.essence > 0) parts.push(`<p>+${formatNumberValue(reward.essence, 0)} essence</p>`);
+    if (reward.luck > 0) parts.push(`<p>+${formatNumberValue(reward.luck, 0)} chance</p>`);
+    if (reward.respect > 0) parts.push(`<p>+${formatNumberValue(reward.respect, 0)} respect</p>`);
+    reward.resources.forEach((resource) => {
+      if (resource.amount === 0) return;
       parts.push(`<p>+${formatNumberValue(resource.amount, 0)} ${this.getResourceName(resource.resourceId)}</p>`);
     });
-    if (reward.message) {
-      parts.push(`<p>${reward.message}</p>`);
-    }
+    if (reward.message) parts.push(`<p>${reward.message}</p>`);
     if (parts.length === 0) return;
     Swal.fire({
-      title: 'Récompense !',
+      title: reward.title || 'Récompense !',
       html: parts.join(''),
       timer: 2000,
       timerProgressBar: true,
@@ -560,10 +528,12 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   getLoterieDropsTooltip(): string {
-    const drops = this.lotteryLoot.map(
-      drop =>
-        `${this.getResourceName(drop.resourceId)} ×${drop.amount} — ${this.formatLuckPercent(drop.chance)} +${this.formatLuckPercent(this.lotteryLuckBonus(drop.chance))} (luck)`
-    );
+    const drops = this.lotteryLoot.map((drop) => {
+      const name = drop.luck
+        ? `Chance +${drop.luck}`
+        : `${this.getResourceName(drop.resourceId ?? '')} ×${drop.amount ?? 1}`;
+      return `${name} — ${this.formatLuckPercent(drop.chance)} +${this.formatLuckPercent(this.lotteryLuckBonus(drop.chance))} (luck)`;
+    });
   
     if (this.lottery?.biomeEggAvailable) {
       drops.push(
@@ -575,7 +545,15 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   getChestDropsTooltip(chest: ChestDefinition): string {
-    return chest.drops.map(drop => this.getResourceName(drop.resourceId) + ' x' + drop.amount + ' (' + drop.probability + '%)').join('\n');
+    return chest.drops.map((drop) => this.chestDropLabel(drop)).join('\n');
+  }
+
+  private chestDropLabel(drop: ChestDefinition['drops'][number]): string {
+    const odds = ` (${drop.probability}%)`;
+    if (drop.luck) return `Chance +${drop.luck}${odds}`;
+    if (drop.egg === 'biome') return `Œuf aléatoire du biome ×${drop.amount ?? 1}${odds}`;
+    if (drop.egg === 'unlocked') return `Œuf aléatoire débloqué ×${drop.amount ?? 1}${odds}`;
+    return `${this.getResourceName(drop.resourceId ?? '')} x${drop.amount ?? 1}${odds}`;
   }
 
   get houseTags(): string[] {
@@ -1110,8 +1088,48 @@ export class AppComponent implements OnInit, OnDestroy {
     return (this.game.monsterKillCounts?.[monster.id] ?? 0) > 0 || monster.doesAppearInGame;
   }
 
-  setSettingsTab(tab: 'items' | 'lore' | 'resources' | 'bestiary' | 'stats' | 'options'): void {
+  setSettingsTab(tab: 'items' | 'lore' | 'resources' | 'bestiary' | 'quests' | 'stats' | 'options'): void {
     this.settingsTab = tab;
+  }
+
+  claimQuest(questId: string): void {
+    if (this.gameState.claimQuest(questId)) this.refreshGameState();
+  }
+
+  get bestiaryVessels(): Vessel[] {
+    return listVessel.filter((vessel) => vessel.doesAppearInGame);
+  }
+
+  vesselSpawnPercent(vessel: Vessel): number {
+    const vessels = this.bestiaryVessels;
+    const total = vessels.reduce((sum, entry) => sum + (entry.probabilityToSpawn ?? 1), 0);
+    if (total <= 0) return 0;
+    return Math.round(100 * (vessel.probabilityToSpawn ?? 1) / total);
+  }
+
+  getVesselLootTooltip(vessel: Vessel): string {
+    const reward = vessel.reward;
+    const lines: string[] = [];
+    if (reward?.gold && reward.goldMode === 'production') lines.push(`Or : ${reward.gold} s de production (100%)`);
+    else if (reward?.gold) lines.push(`Or ×${reward.gold} (100%)`);
+    if (reward?.clicks) lines.push(`Or ×${reward.clicks} (100%)`);
+    if (reward?.essence) lines.push(`Essence ×${reward.essence} (100%)`);
+    if (reward?.luck) lines.push(`Chance +${reward.luck} (100%)`);
+    if (reward?.respect) lines.push(`Respect +${reward.respect} (100%)`);
+    (reward?.resources ?? []).forEach((entry) => {
+      lines.push(`${this.getResourceName(entry.resourceId)} ×${entry.amount} (100%)`);
+    });
+    if (vessel.rewardType === 'clicks' && vessel.rewardValue) {
+      lines.push(`Or ×${vessel.rewardValue} (100%)`);
+    }
+    if (vessel.rewardType === 'tempBonus') {
+      lines.push(`Dégâts ×2 pendant ${vessel.rewardValue ?? 0}s (100%)`);
+    }
+    const chance = vessel.probabilityToSpawnMonster ?? 0;
+    if (chance > 0 && vessel.monster) {
+      lines.push(`${vessel.monster.name} ×1 (${Math.round(chance * 100)}%)`);
+    }
+    return lines.length > 0 ? lines.join('\n') : 'Aucun butin';
   }
 
   setShowDamageNumbers(value: boolean): void {
@@ -1175,7 +1193,7 @@ export class AppComponent implements OnInit, OnDestroy {
       });
       return;
     }
-    if (rewards.length === 0) {
+    if (!hasRewardGain(rewards)) {
       Swal.fire({
         toast: true,
         position: 'top-end',

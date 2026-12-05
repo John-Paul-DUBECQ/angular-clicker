@@ -1,5 +1,5 @@
 import { GameResource } from '../resource';
-import { UnlockMethod } from '../unlocks/unlock-method';
+import { UnlockContext, UnlockMethod } from '../unlocks/unlock-method';
 import { WorkerUnlock } from '../unlocks/worker-unlock.model';
 import { Monster } from './monster.model';
 import { MonsterBiomeId } from './monster-biome.model';
@@ -57,6 +57,32 @@ export function findEggByMonsterId(monsterId: string): EggResource | undefined {
 export function findEggsByBiome(biome: MonsterBiomeId | undefined): EggResource[] {
   if (!biome) return [];
   return EGG_RESOURCES.filter((egg) => egg.biome === biome);
+}
+
+export type RandomEggSource = 'biome' | 'unlocked';
+
+/** Œufs du biome courant, ou œufs des monstres déjà débloqués. */
+export function eggsFor(
+  source: RandomEggSource,
+  options: { biome?: MonsterBiomeId; context?: UnlockContext } = {}
+): EggResource[] {
+  if (source === 'biome') return findEggsByBiome(options.biome);
+  return EGG_RESOURCES.filter((egg) => {
+    const monster = listMonster.find((entry) => entry.id === egg.monsterId);
+    if (!monster) return false;
+    return monster.unlockMethod?.isUnlocked(options.context ?? { clicks: 0, getWorkerLevel: () => null }) ?? true;
+  });
+}
+
+/** Un œuf au hasard du biome, ou un œuf au hasard parmi les monstres débloqués. */
+export function randomEgg(
+  source: RandomEggSource,
+  options: { biome?: MonsterBiomeId; context?: UnlockContext; random?: () => number } = {}
+): EggResource | undefined {
+  const eggs = eggsFor(source, options);
+  if (eggs.length === 0) return undefined;
+  const random = options.random ?? Math.random;
+  return eggs[Math.floor(random() * eggs.length)];
 }
 
 export function isEggResourceId(resourceId: string): boolean {

@@ -1,12 +1,9 @@
 import { ResourceReward } from '../resource';
+import { GameReward } from '../reward';
 import { UnlockMethod } from '../unlocks/unlock-method';
 import { MonsterBiomeId } from './monster-biome.model';
 
-export interface PlannedCombatReward {
-  clicks?: number;
-  essence?: number;
-  resources?: ResourceReward[];
-}
+export type PlannedCombatReward = GameReward;
 
 export interface PlannedCombatTrapEncounter {
   unlockWins: number;

@@ -1,4 +1,5 @@
 import { PrimeStateService } from './prime-state.service';
+import { RewardService } from '../reward';
 import { ResourcesService } from '../game/resources.service';
 import { UnlockUpgradeService } from '../game/unlock-upgrade.service';
 import { ShopItem } from '../shop-item';
@@ -19,7 +20,7 @@ describe('PrimeStateService', () => {
   beforeEach(() => {
     resources = new ResourcesService();
     upgrades = new UnlockUpgradeService();
-    primes = new PrimeStateService(resources, upgrades);
+    primes = new PrimeStateService(resources, upgrades, new RewardService(resources));
   });
 
   it('exclut un monstre qui ne peut pas apparaître dans une prime', () => {

@@ -13,6 +13,7 @@ import { listShopItem } from '../list-shop-item';
 import { getSunUpgradeStats } from '../unlocks/sun-unlock';
 import { getCriticalHitStats } from '../unlocks/critical-hit';
 import { ShopItem } from '../shop-item';
+import { UnlockUpgrade } from '../unlocks/unlock-upgrade';
 import { listPower } from '../powers/list-power';
 import { LOTTERY_STATS } from '../monsters/lottery.model';
 
@@ -526,7 +527,7 @@ describe('GameStateService solar bonuses', () => {
         doesAppearInGame: true,
         bought: true,
         value: 1,
-        unlockUpgrade: { unlockId: 'sun', type: 'size', value: 0.1 },
+        unlockUpgrade: UnlockUpgrade.permanent('sun', 'size', 0.1),
       },
       {
         id: 'test-sun-speed-upgrade',
@@ -536,7 +537,7 @@ describe('GameStateService solar bonuses', () => {
         doesAppearInGame: true,
         bought: true,
         value: 1,
-        unlockUpgrade: { unlockId: 'sun', type: 'speed', value: 0.1 },
+        unlockUpgrade: UnlockUpgrade.permanent('sun', 'speed', 0.1),
       },
       {
         id: 'test-critical-upgrade',
@@ -546,7 +547,7 @@ describe('GameStateService solar bonuses', () => {
         doesAppearInGame: true,
         bought: true,
         value: 1,
-        unlockUpgrade: { unlockId: 'critical-hit', type: 'damage', value: 0.1 },
+        unlockUpgrade: UnlockUpgrade.permanent('critical-hit', 'damage', 0.1),
       },
       {
         id: 'test-power-upgrade',
@@ -556,7 +557,7 @@ describe('GameStateService solar bonuses', () => {
         doesAppearInGame: true,
         bought: true,
         value: 1,
-        unlockUpgrade: { unlockId: 'power:power', type: 'mana-cost', value: 0.1 },
+        unlockUpgrade: UnlockUpgrade.permanent('power:power', 'mana-cost', 0.1),
       },
     ];
     const shopItems = shopState.getShopItems();
@@ -588,7 +589,7 @@ describe('GameStateService solar bonuses', () => {
         doesAppearInGame: true,
         bought: true,
         value: 1,
-        unlockUpgrade: { unlockId: 'power:power', type: 'mana-cost', value: 0.1 },
+        unlockUpgrade: UnlockUpgrade.permanent('power:power', 'mana-cost', 0.1),
       },
       {
         id: 'test-power-cooldown',
@@ -598,7 +599,7 @@ describe('GameStateService solar bonuses', () => {
         doesAppearInGame: true,
         bought: true,
         value: 1,
-        unlockUpgrade: { unlockId: 'power:power', type: 'cooldown', value: 10 },
+        unlockUpgrade: UnlockUpgrade.permanent('power:power', 'cooldown', 10),
       },
       {
         id: 'test-power-duration',
@@ -608,7 +609,7 @@ describe('GameStateService solar bonuses', () => {
         doesAppearInGame: true,
         bought: true,
         value: 1,
-        unlockUpgrade: { unlockId: 'power:power', type: 'duration', value: 0.1 },
+        unlockUpgrade: UnlockUpgrade.permanent('power:power', 'duration', 0.1),
       },
       {
         id: 'test-power-strength',
@@ -618,7 +619,7 @@ describe('GameStateService solar bonuses', () => {
         doesAppearInGame: true,
         bought: true,
         value: 1,
-        unlockUpgrade: { unlockId: 'power:power', type: 'strength', value: 0.1 },
+        unlockUpgrade: UnlockUpgrade.permanent('power:power', 'strength', 0.1),
       },
     ];
     const shopItems = shopState.getShopItems();
@@ -649,7 +650,7 @@ describe('GameStateService solar bonuses', () => {
       doesAppearInGame: true,
       bought: true,
       value: 1,
-      unlockUpgrade: { unlockId: 'vessel-rush', type: 'count', value: 2 },
+      unlockUpgrade: UnlockUpgrade.permanent('vessel-rush', 'count', 2),
     };
     const shopItems = shopState.getShopItems();
     shopItems.push(upgrade);

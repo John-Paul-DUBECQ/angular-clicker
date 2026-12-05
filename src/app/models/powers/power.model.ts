@@ -1,4 +1,5 @@
 import { UnlockContext, UnlockMethod } from '../unlocks/unlock-method';
+import { UnlockUpgrade } from '../unlocks/unlock-upgrade';
 
 export interface Power {
     id: string;
@@ -18,6 +19,11 @@ export interface Power {
     baitCost?: number;
     /** Condition de déblocage du sort et source de son palier de niveau. */
     unlockMethod?: UnlockMethod;
+    /**
+     * Effet du sort. Les bonus `temporary` décrivent le buff ou l'action.
+     * mana-cost, cooldown, duration et strength restent des bonus permanents du shop (`power:<id>`).
+     */
+    unlockUpgrades?: UnlockUpgrade[];
   }
   
   

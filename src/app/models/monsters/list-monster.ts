@@ -1,5 +1,6 @@
 import { Monster } from "./monster.model";
 import { UnlockMethod } from '../unlocks/unlock-method';
+import { UnlockUpgrade } from '../unlocks/unlock-upgrade';
 import { MONSTER_WORKER_INDEX } from '../unlocks/monster-unlock';
 import { EXPLORER_WORKER_INDEX } from '../unlocks/explorer-unlock';
 
@@ -16,6 +17,7 @@ export const listMonster: Monster[] = [
       biome: 'forest',
       perLevel: 0.02,
       upgradeId: 'familiar:mosh',
+      effect: UnlockUpgrade.permanent('player-damage:forest', 'bonus', 0.02),
     },
     name: 'Mosh',
     description: 'Mosh est un vrai monstre, il porte bien son nom.',
@@ -37,12 +39,13 @@ export const listMonster: Monster[] = [
     difficulty: 1.9,
     hatchClicks: 160,
     familiarDamage: 800,
-    familiarPassive: {
-      kind: 'spawn-monster',
-      perLevel: 0,
+    actions: [{
+      id: 'spawn',
+      label: 'Faire apparaître',
+      choice: 'monster',
       choiceLevel: 5,
-      upgradeId: 'familiar:super-mosh',
-    },
+      effects: [UnlockUpgrade.onClick('familiar:super-mosh', 'force-spawn', 1, 60)],
+    }],
     name: 'Super-Mosh',
     description: 'Super-Mosh est un Mosh qui a muté, C\'est dire à quel point il est idiot.',
     imageUrl: 'assets/img/shadocks/mosh.png',
@@ -66,6 +69,7 @@ export const listMonster: Monster[] = [
       kind: 'luck',
       perLevel: 1,
       upgradeId: 'familiar:sac-poubelle',
+      effect: UnlockUpgrade.permanent('luck', 'flat', 1),
     },
     name: 'Sac Poubelle Sama',
     description: 'Sac Poubelle Sama est une poubelle, il est très difficile à tuer.',
@@ -90,6 +94,7 @@ export const listMonster: Monster[] = [
       biome: 'forest',
       perLevel: 0.03,
       upgradeId: 'familiar:gribouy',
+      effect: UnlockUpgrade.permanent('familiar-damage:forest', 'bonus', 0.03),
     },
     name: 'Gribouy',
     description: 'Gribouy est un petit être très robuste, mais il a une phobie de ses mains, il faut donc le tuer avec ses propres mains.',
@@ -115,6 +120,7 @@ export const listMonster: Monster[] = [
       biome: 'beach',
       perLevel: 0.03,
       upgradeId: 'familiar:calque',
+      effect: UnlockUpgrade.permanent('familiar-damage:beach', 'bonus', 0.03),
     },
     name: "Calque",
     imageUrl: 'assets/img/shadocks/aquaticMobs/calque.png',
@@ -150,12 +156,13 @@ export const listMonster: Monster[] = [
     difficulty: 1.9,
     hatchClicks: 150,
     familiarDamage: 1000,
-    familiarPassive: {
-      kind: 'call-merchant',
-      perLevel: 0,
+    actions: [{
+      id: 'merchant',
+      label: 'Appeler un marchand',
+      choice: 'merchant',
       choiceLevel: 5,
-      upgradeId: 'familiar:peji',
-    },
+      effects: [UnlockUpgrade.onClick('familiar:peji', 'call-merchant', 1, 90)],
+    }],
     name: "Peji",
     imageUrl: 'assets/img/shadocks/aquaticMobs/peji.png',
     description: 'Peji est un monstre très mystérieux, il est donc difficile à tuer.',
@@ -196,6 +203,12 @@ export const listMonster: Monster[] = [
     familiarDamage: 350,
     name: "Farlulin",
     imageUrl: 'assets/img/shadocks/mines/gobelin.png',
+    actions: [{
+      id: 'auto-egg',
+      label: 'Poser les œufs',
+      page: 'eggs',
+      effects: [UnlockUpgrade.onClick('familiar:farlulin', 'auto-place', 1, 30)],
+    }],
     description: 'Les farlulins sont des humanoïdes qui vivent au fond des mines les plus profondes. Ils sont cependant quasimment aveugles, et se contentent de se déplacer en groupe.',
     doesAppearInGame: false,
     unlockMethod: UnlockMethod.workerLevel(EXPLORER_WORKER_INDEX, 1),

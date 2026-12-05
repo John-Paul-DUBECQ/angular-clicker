@@ -1,45 +1,50 @@
 import { Injectable, Optional } from '@angular/core';
 import { UnlockContext } from '../unlocks/unlock-method';
 import { ResourcesService } from './resources.service';
-import { areEggsUnlocked, EGG_RESOURCES, EGG_SLOTS, eggResourceId } from '../monsters/egg.model';
+import { areEggsUnlocked, EGG_DROP_CHANCE_PER_LUCK, EGG_RESOURCES, EGG_SLOTS, eggResourceId } from '../monsters/egg.model';
 import { listMonster } from '../monsters/list-monster';
-import { FamiliarPassive, FamiliarPassiveKind, FamiliarPassiveUpgradeType, Monster } from '../monsters/monster.model';
+import { FamiliarAction, FamiliarPassive, FamiliarPassiveKind, Monster } from '../monsters/monster.model';
 import { MonsterBiomeId } from '../monsters/monster-biome.model';
 import {
+  AutoEggView,
   BreedingView,
   EggIncubationView,
   EggSlotOfferView,
   EggStockView,
+  FamiliarActionView,
   FamiliarSaveData,
   FamiliarView,
   IncubationSave,
   passiveLabel,
 } from '../monsters/familiar.model';
 import { UnlockUpgradeService } from './unlock-upgrade.service';
-import { EssenceShopStateService } from './essence-shop-state.service';
-import { KitchenStateService } from '../kitchen/kitchen-state.service';
-import { HouseStateService } from './house-state.service';
+import { UnlockUpgrade } from '../unlocks/unlock-upgrade';
 
 @Injectable({ providedIn: 'root' })
 export class FamiliarStateService {
   private levels: Record<string, number> = {};
   private incubations: IncubationSave[] = [];
   private unlockedSlots = 0;
+  private actionReadyAt: Record<string, number> = {};
+  private autoEggEnabled = false;
+  private autoEggNextAt = 0;
 
   constructor(
     private resources: ResourcesService,
-    @Optional() private unlockUpgrades?: UnlockUpgradeService,
-    @Optional() private essenceShop?: EssenceShopStateService,
-    @Optional() private kitchen?: KitchenStateService,
-    @Optional() private houses?: HouseStateService
-  ) {}
+    @Optional() private unlockUpgrades?: UnlockUpgradeService
+  ) {
+    this.unlockUpgrades?.register({
+      id: 'familiar',
+      activeUpgrades: () => this.activeUpgrades(),
+    });
+  }
 
   getLevel(monsterId: string): number {
     return this.levels[monsterId] ?? 0;
   }
 
   getPlayerDamageMultiplier(biome: MonsterBiomeId): number {
-    return 1 + this.passiveTotal('player-damage', biome);
+    return 1 + this.outputBonus(`player-damage:${biome}`, 'bonus', 'player-damage', biome);
   }
 
   getPetDamagePerSecond(biome: MonsterBiomeId): number {
@@ -51,28 +56,28 @@ export class FamiliarStateService {
       total += level * Math.max(0, monster.familiarDamage ?? 0);
     });
     if (total <= 0) return 0;
-    return total * (1 + this.passiveTotal('familiar-damage', biome));
+    return total * (1 + this.outputBonus(`familiar-damage:${biome}`, 'bonus', 'familiar-damage', biome));
   }
 
   /** Chance ajoutée par les familiers, avant le point de base de la loterie. */
   getLuck(): number {
-    return this.passiveTotal('luck');
+    return this.outputBonus('luck', 'flat', 'luck');
   }
 
   getView(
     biome: MonsterBiomeId,
     context: UnlockContext,
     spawnChoices: { id: string; name: string }[],
-    merchantChoices: { id: string; name: string }[]
+    merchantChoices: { id: string; name: string }[],
+    luck = 0
   ): BreedingView {
     const unlocked = areEggsUnlocked(context.getWorkerLevel);
     this.ensureBaseSlot(unlocked);
-    const familiarDamageMultiplier = 1 + this.passiveTotal('familiar-damage', biome);
+    const familiarDamageMultiplier = 1 + this.outputBonus(`familiar-damage:${biome}`, 'bonus', 'familiar-damage', biome);
     const familiars: FamiliarView[] = listMonster.map((monster) => {
       const level = this.getLevel(monster.id);
       const sameBiome = (monster.biome ?? 'forest') === biome;
       const passive = monster.familiarPassive;
-      const choiceLevel = this.choiceLevel(passive);
       const damage = sameBiome && level > 0
         ? level * Math.max(0, monster.familiarDamage ?? 0) * familiarDamageMultiplier
         : 0;
@@ -83,11 +88,8 @@ export class FamiliarStateService {
         biome: monster.biome,
         level,
         damagePerSecond: damage,
-        passiveLabel: passiveLabel(passive, level, passive ? this.passiveAmount(passive, level) : 0, choiceLevel),
-        canSpawn: level > 0 && passive?.kind === 'spawn-monster',
-        canChooseSpawn: level >= choiceLevel && passive?.kind === 'spawn-monster',
-        canCallMerchant: level > 0 && passive?.kind === 'call-merchant',
-        canChooseMerchant: level >= choiceLevel && passive?.kind === 'call-merchant',
+        passiveLabel: passiveLabel(passive, level, passive ? this.passiveAmount(passive, level) : 0),
+        actions: level > 0 ? this.actionViews(monster, level, spawnChoices, merchantChoices) : [],
       };
     });
     const eggs: EggStockView[] = EGG_RESOURCES
@@ -105,9 +107,54 @@ export class FamiliarStateService {
       eggs,
       slots: this.slotViews(),
       nextSlot: this.nextSlotOffer(context),
-      spawnChoices,
-      merchantChoices,
+      luck: Math.max(0, luck),
+      eggDropPerLuck: EGG_DROP_CHANCE_PER_LUCK,
+      eggDropChance: EGG_DROP_CHANCE_PER_LUCK * Math.max(0, luck),
+      autoEgg: this.autoEggView(),
     };
+  }
+
+  /**
+   * Démarre le cooldown et rend l'action si le familier peut l'utiliser.
+   * `page: 'eggs'` ne passe pas par ici.
+   */
+  beginAction(monsterId: string, actionId: string, choiceId: string | undefined, now: number): FamiliarAction | null {
+    const found = this.ownedAction(monsterId, actionId);
+    if (!found || found.action.page === 'eggs') return null;
+    const key = this.actionKey(monsterId, actionId);
+    if ((this.actionReadyAt[key] ?? 0) > now) return null;
+    if (found.action.choice && this.canChooseAction(found.action, found.level) && !choiceId) return null;
+    this.actionReadyAt[key] = now + this.cooldownSeconds(found.action) * 1000;
+    return found.action;
+  }
+
+  clearCooldown(monsterId: string, actionId: string): void {
+    delete this.actionReadyAt[this.actionKey(monsterId, actionId)];
+  }
+
+  toggleAutoEgg(now: number): boolean {
+    const action = this.autoEggAction();
+    if (!action) return false;
+    this.autoEggEnabled = !this.autoEggEnabled;
+    if (this.autoEggEnabled) this.autoEggNextAt = now + this.cooldownSeconds(action.action) * 1000;
+    return true;
+  }
+
+  /** Vrai une fois par intervalle tant que la pose automatique est allumée. */
+  consumeAutoEgg(now: number): boolean {
+    const action = this.autoEggAction();
+    if (!action || !this.autoEggEnabled || now < this.autoEggNextAt) return false;
+    this.autoEggNextAt = now + this.cooldownSeconds(action.action) * 1000;
+    return true;
+  }
+
+  placeNextStockedEgg(context: UnlockContext): boolean {
+    if (!areEggsUnlocked(context.getWorkerLevel)) return false;
+    this.ensureBaseSlot(true);
+    const empty = this.slotViews().find((slot) => slot.monsterId == null);
+    const egg = EGG_RESOURCES.find((entry) => this.resources.getResourceAmount(entry.id) > 0);
+    if (!empty || !egg) return false;
+    return this.placeEgg(empty.id, egg.monsterId, context);
   }
 
   placeEgg(slotId: number, monsterId: string, context: UnlockContext): boolean {
@@ -154,20 +201,14 @@ export class FamiliarStateService {
     return true;
   }
 
-  ownsPassive(kind: FamiliarPassiveKind): Monster | undefined {
-    return listMonster.find((monster) => monster.familiarPassive?.kind === kind && this.getLevel(monster.id) > 0);
-  }
-
-  canChoose(kind: FamiliarPassiveKind): boolean {
-    const monster = this.ownsPassive(kind);
-    return !!monster && this.getLevel(monster.id) >= this.choiceLevel(monster.familiarPassive);
-  }
-
   getSaveData(): FamiliarSaveData {
     return {
       levels: { ...this.levels },
       incubations: this.incubations.map((slot) => ({ ...slot })),
       unlockedSlots: this.unlockedSlots,
+      actionReadyAt: { ...this.actionReadyAt },
+      autoEggEnabled: this.autoEggEnabled,
+      autoEggNextAt: this.autoEggNextAt,
     };
   }
 
@@ -175,6 +216,9 @@ export class FamiliarStateService {
     this.levels = {};
     this.incubations = [];
     this.unlockedSlots = 0;
+    this.actionReadyAt = {};
+    this.autoEggEnabled = false;
+    this.autoEggNextAt = 0;
     if (!data) return;
     Object.entries(data.levels ?? {}).forEach(([monsterId, level]) => {
       if (!listMonster.some((monster) => monster.id === monsterId)) return;
@@ -195,6 +239,12 @@ export class FamiliarStateService {
     const maxSlots = EGG_SLOTS.length;
     this.unlockedSlots = Math.max(0, Math.min(maxSlots, Math.floor(data.unlockedSlots || 0)));
     this.incubations = this.incubations.filter((slot) => slot.slotId < this.unlockedSlots);
+    Object.entries(data.actionReadyAt ?? {}).forEach(([key, readyAt]) => {
+      if (!Number.isFinite(readyAt) || readyAt <= 0) return;
+      this.actionReadyAt[key] = readyAt;
+    });
+    this.autoEggEnabled = data.autoEggEnabled === true;
+    this.autoEggNextAt = Number.isFinite(data.autoEggNextAt) ? Math.max(0, data.autoEggNextAt ?? 0) : 0;
   }
 
   private passiveTotal(kind: FamiliarPassiveKind, biome?: MonsterBiomeId): number {
@@ -213,17 +263,113 @@ export class FamiliarStateService {
     return perLevel * level * multiplier;
   }
 
-  private choiceLevel(passive: FamiliarPassive | undefined): number {
-    const base = passive?.choiceLevel ?? 5;
-    if (!passive) return base;
-    return Math.max(1, base - Math.floor(this.upgradeBonus(passive.upgradeId, 'choice-level')));
+  private actionChoiceLevel(action: FamiliarAction): number {
+    const base = action.choiceLevel ?? 5;
+    const unlockId = action.effects[0]?.unlockId;
+    if (!unlockId) return base;
+    return Math.max(1, base - Math.floor(this.upgradeBonus(unlockId, 'choice-level')));
   }
 
-  private upgradeBonus(upgradeId: string, type: FamiliarPassiveUpgradeType): number {
-    return (this.unlockUpgrades?.getBonus(upgradeId, type) ?? 0)
-      + (this.essenceShop?.getPassiveUpgrade(upgradeId, type) ?? 0)
-      + (this.houses?.getFamiliarUpgrade(upgradeId, type) ?? 0)
-      + (this.kitchen?.getPassiveUpgrade(upgradeId, type) ?? 0);
+  private canChooseAction(action: FamiliarAction, level: number): boolean {
+    return !!action.choice && level >= this.actionChoiceLevel(action);
+  }
+
+  private cooldownSeconds(action: FamiliarAction): number {
+    const base = action.effects.reduce((longest, effect) => Math.max(longest, effect.seconds ?? 0), 0);
+    const unlockId = action.effects[0]?.unlockId;
+    const reduction = unlockId ? this.upgradeBonus(unlockId, 'cooldown') : 0;
+    return Math.max(1, base - reduction);
+  }
+
+  private actionKey(monsterId: string, actionId: string): string {
+    return `${monsterId}:${actionId}`;
+  }
+
+  private ownedAction(monsterId: string, actionId: string): { action: FamiliarAction; level: number } | null {
+    const monster = listMonster.find((entry) => entry.id === monsterId);
+    const action = monster?.actions?.find((entry) => entry.id === actionId);
+    const level = this.getLevel(monsterId);
+    if (!action || level <= 0) return null;
+    return { action, level };
+  }
+
+  private autoEggAction(): { action: FamiliarAction } | null {
+    for (const monster of listMonster) {
+      if (this.getLevel(monster.id) <= 0) continue;
+      const action = monster.actions?.find((entry) =>
+        entry.page === 'eggs' && entry.effects.some((effect) => effect.type === 'auto-place')
+      );
+      if (action) return { action };
+    }
+    return null;
+  }
+
+  private autoEggView(): AutoEggView | null {
+    const owned = this.autoEggAction();
+    if (!owned) return null;
+    const remaining = this.autoEggEnabled
+      ? Math.max(0, (this.autoEggNextAt - Date.now()) / 1000)
+      : 0;
+    return {
+      intervalSeconds: this.cooldownSeconds(owned.action),
+      enabled: this.autoEggEnabled,
+      remainingSeconds: remaining,
+    };
+  }
+
+  private actionViews(
+    monster: Monster,
+    level: number,
+    spawnChoices: { id: string; name: string }[],
+    merchantChoices: { id: string; name: string }[]
+  ): FamiliarActionView[] {
+    const now = Date.now();
+    return (monster.actions ?? [])
+      .filter((action) => action.page !== 'eggs')
+      .map((action) => {
+        const canChoose = this.canChooseAction(action, level);
+        const readyAt = this.actionReadyAt[this.actionKey(monster.id, action.id)] ?? 0;
+        return {
+          id: action.id,
+          label: action.label,
+          choice: action.choice ?? null,
+          canChoose,
+          choices: canChoose ? (action.choice === 'merchant' ? merchantChoices : spawnChoices) : [],
+          cooldownSeconds: this.cooldownSeconds(action),
+          remainingSeconds: Math.max(0, (readyAt - now) / 1000),
+        };
+      });
+  }
+
+  private upgradeBonus(upgradeId: string, type: string): number {
+    return this.unlockUpgrades?.getBonus(upgradeId, type, { exceptSourceId: 'familiar' }) ?? 0;
+  }
+
+  /**
+   * Lit le bonus publié. Sans service, retombe sur le calcul local.
+   * Le service rappelle activeUpgrades, qui ne repasse pas par cette méthode pour la même source.
+   */
+  private outputBonus(
+    unlockId: string,
+    type: string,
+    kind: FamiliarPassiveKind,
+    biome?: MonsterBiomeId
+  ): number {
+    if (!this.unlockUpgrades) return this.passiveTotal(kind, biome);
+    return this.unlockUpgrades.getBonus(unlockId, type);
+  }
+
+  private activeUpgrades(): UnlockUpgrade[] {
+    const upgrades: UnlockUpgrade[] = [];
+    listMonster.forEach((monster) => {
+      const passive = monster.familiarPassive;
+      if (!passive) return;
+      const level = this.getLevel(monster.id);
+      if (level <= 0) return;
+      const amount = this.passiveAmount(passive, level);
+      if (amount !== 0) upgrades.push(passive.effect.withValue(amount));
+    });
+    return upgrades;
   }
 
   private ensureBaseSlot(eggsUnlocked: boolean): void {

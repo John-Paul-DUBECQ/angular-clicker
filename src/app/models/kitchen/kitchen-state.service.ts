@@ -9,13 +9,12 @@ import {
   DishView,
   KitchenModifiers,
   KitchenView,
-  applyDishEffect,
-  DISH_EFFECT_MODIFIER,
-  describeDishEffect,
+  describeDishUpgrade,
   dishUpgradeId,
   emptyKitchenModifiers,
   isKitchenModifierType,
 } from './dish.model';
+import { UnlockUpgrade } from '../unlocks/unlock-upgrade';
 import { isKitchenUnlocked } from './kitchen-unlock';
 import { LIST_DISH } from './list-dish';
 
@@ -33,17 +32,20 @@ export class KitchenStateService {
     private resources: ResourcesService,
     private unlockUpgrades: UnlockUpgradeService,
     private houseState: HouseStateService
-  ) {}
+  ) {
+    this.unlockUpgrades.register({
+      id: 'kitchen',
+      activeUpgrades: () => this.activeUpgrades(),
+    });
+  }
 
   /** Bonus d'un plat actif sur un passif de familier. */
   getPassiveUpgrade(upgradeId: string, type: string, now = Date.now()): number {
     return LIST_DISH.reduce((total, dish) => {
       if ((this.buffEndsAt[dish.id] ?? 0) <= now) return total;
-      return total + dish.effects.reduce((sum, effect) => {
-        if (effect.kind !== 'familiar-upgrade' || effect.upgradeId !== upgradeId || effect.upgradeType !== type) {
-          return sum;
-        }
-        return sum + effect.baseValue;
+      return total + dish.effects.reduce((sum, upgrade) => {
+        if (!upgrade.matches(upgradeId, type)) return sum;
+        return sum + upgrade.value;
       }, 0);
     }, 0);
   }
@@ -68,8 +70,9 @@ export class KitchenStateService {
     const modifiers = emptyKitchenModifiers();
     for (const dish of LIST_DISH) {
       if ((this.buffEndsAt[dish.id] ?? 0) <= now) continue;
-      for (const effect of dish.effects) {
-        applyDishEffect(modifiers, effect.kind, effect.baseValue);
+      for (const upgrade of dish.effects) {
+        if (!isKitchenModifierType(upgrade.type)) continue;
+        this.addModifierBonus(modifiers, upgrade.type, upgrade.value);
       }
       this.applyDishBonuses(modifiers, dish.id);
     }
@@ -148,10 +151,9 @@ export class KitchenStateService {
       ingredients,
       canCook: this.canCook(dish, context),
       stock: this.stock[dish.id] ?? 0,
-      effectLabels: dish.effects.map((effect) => {
-        const modifier = DISH_EFFECT_MODIFIER[effect.kind];
-        const bonus = modifier ? bonuses[modifier] ?? 0 : 0;
-        return describeDishEffect(effect.kind, effect.baseValue + bonus);
+      effectLabels: dish.effects.map((upgrade) => {
+        const bonus = isKitchenModifierType(upgrade.type) ? bonuses[upgrade.type] ?? 0 : 0;
+        return describeDishUpgrade(upgrade, upgrade.value + bonus);
       }),
       durationSeconds: dish.baseDurationSeconds + durationBonusSeconds,
       remainingSeconds: Math.ceil(remainingMs / 1000),
@@ -181,7 +183,7 @@ export class KitchenStateService {
   private getDishModifierBonuses(dishId: string): Partial<KitchenModifiers> {
     const bonuses: Partial<KitchenModifiers> = { ...this.houseState.getDishUpgradeBonuses(dishId).modifiers };
     (Object.keys(emptyKitchenModifiers()) as (keyof KitchenModifiers)[]).forEach((type) => {
-      const shopBonus = this.unlockUpgrades.getBonus(dishUpgradeId(dishId), type);
+      const shopBonus = this.unlockUpgrades.getBonus(dishUpgradeId(dishId), type, { exceptSourceId: 'kitchen' });
       if (shopBonus !== 0) bonuses[type] = (bonuses[type] ?? 0) + shopBonus;
     });
     return bonuses;
@@ -210,5 +212,12 @@ export class KitchenStateService {
 
   private findDish(dishId: string): DishDefinition | undefined {
     return LIST_DISH.find((dish) => dish.id === dishId);
+  }
+
+  private activeUpgrades(now = Date.now()): UnlockUpgrade[] {
+    return LIST_DISH.reduce((upgrades, dish) => {
+      if ((this.buffEndsAt[dish.id] ?? 0) <= now) return upgrades;
+      return upgrades.concat(dish.effects);
+    }, [] as UnlockUpgrade[]);
   }
 }

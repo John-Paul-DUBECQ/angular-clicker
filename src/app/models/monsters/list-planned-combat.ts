@@ -361,3 +361,8 @@ export const listPlannedCombat: PlannedCombat[] = [
     { previousCombatId: 'planned-mine-01' }
   ),
 ];
+
+/** Nombre d'aventures de la zone. Ajouter un combat ici augmente le total affiché. */
+export function plannedCombatCount(zoneId: string): number {
+  return listPlannedCombat.filter((combat) => combat.biome === zoneId).length;
+}

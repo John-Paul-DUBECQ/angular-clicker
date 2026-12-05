@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, NgZone, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, NgZone, OnDestroy, OnInit, Output } from '@angular/core';
 import { GameStateService } from '../models/game/game-state.service';
 import { MusicView } from '../models/music/music.model';
 
@@ -11,6 +11,7 @@ import { MusicView } from '../models/music/music.model';
 })
 export class MusicPanelComponent implements OnInit, OnDestroy {
   view: MusicView | null = null;
+  @Output() started = new EventEmitter<void>();
   private frame = 0;
 
   constructor(
@@ -35,7 +36,9 @@ export class MusicPanelComponent implements OnInit, OnDestroy {
   }
 
   play(songId: string): void {
-    this.gameState.playMusic(songId);
+    if (this.gameState.playMusic(songId)) {
+      this.started.emit();
+    }
   }
 
   formatRemaining(seconds: number): string {

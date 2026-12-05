@@ -6,7 +6,6 @@ export interface MonsterBiome {
   id: MonsterBiomeId;
   name: string;
   description: string;
-  levelCount?: number;
   unlockAfterCombatId?: string;
 }
 
@@ -15,19 +14,17 @@ export interface MonsterZone {
   name: string;
   description: string;
   biome: MonsterBiomeId;
-  levelCount?: number;
   unlockAfterCombatId?: string;
   /** Les aventures préparées n'existent que pour les zones qui en ont. */
   hasPlannedCombats: boolean;
 }
 
 export const MONSTER_BIOMES: MonsterBiome[] = [
-  { id: 'forest', name: 'Forêt', description: 'Les créatures de la forêt.', levelCount: 10 },
+  { id: 'forest', name: 'Forêt', description: 'Les créatures de la forêt.' },
   {
     id: 'beach',
     name: 'Plage',
     description: 'Les monstres aquatiques.',
-    levelCount: 10,
     unlockAfterCombatId: 'planned-forest-10',
   },
   {
@@ -44,7 +41,6 @@ export const MONSTER_ZONES: MonsterZone[] = [
     name: 'Forêt',
     description: 'Les créatures de la forêt.',
     biome: 'forest',
-    levelCount: 10,
     hasPlannedCombats: true,
   },
   {
@@ -52,7 +48,6 @@ export const MONSTER_ZONES: MonsterZone[] = [
     name: 'Plage',
     description: 'Les monstres aquatiques.',
     biome: 'beach',
-    levelCount: 10,
     unlockAfterCombatId: 'planned-forest-10',
     hasPlannedCombats: true,
   },
@@ -70,7 +65,7 @@ export const MONSTER_ZONES: MonsterZone[] = [
     description: 'Cette zone est encore en préparation.',
     biome: 'mine',
     unlockAfterCombatId: 'planned-beach-10',
-    hasPlannedCombats: false,
+    hasPlannedCombats: true,
   },
 ];
 

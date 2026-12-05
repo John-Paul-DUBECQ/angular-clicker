@@ -1,4 +1,5 @@
 import { UnlockMethod } from '../unlocks/unlock-method';
+import { UnlockUpgrade } from '../unlocks/unlock-upgrade';
 
 /** Magicien, index 5 de `workersAvailable`. */
 export const MUSIC_WORKER_INDEX = 5;
@@ -10,9 +11,7 @@ export const MUSIC_UNLOCK = UnlockMethod.custom(
   [{ workerIndex: MUSIC_WORKER_INDEX, level: MUSIC_LEVEL_REQUIRED }]
 );
 
-/** Effet actif seulement pendant le combo. Le boost de dégâts, lui, est commun à toutes les musiques. */
-export type MusicSecondaryEffect = 'crit-only' | 'constant-monsters';
-
+/** Effet actif seulement pendant le combo. Le boost de dégâts est un UnlockUpgrade `while-combo`. */
 export interface MusicSongDefinition {
   id: string;
   name: string;
@@ -24,11 +23,8 @@ export interface MusicSongDefinition {
   /** Nombre de temps affichés. Le combo commence sur le premier. */
   beats: number;
   cooldownSeconds: number;
-  /** Multiplicateur de dégâts tant que le combo tient. */
-  damageMultiplier: number;
-  /** Multiplicateur de dégâts critiques tant que le combo tient. */
-  criticalDamageMultiplier: number;
-  secondary: MusicSecondaryEffect;
+  /** Bonus publiés tant que le combo tient. */
+  unlockUpgrades: UnlockUpgrade[];
   code: string;
 }
 
@@ -41,9 +37,11 @@ export const MUSIC_SONGS: MusicSongDefinition[] = [
     cpm: 88 / 4,
     beats: 4,
     cooldownSeconds: 90,
-    damageMultiplier: 1.25,
-    criticalDamageMultiplier: 1.5,
-    secondary: 'crit-only',
+    unlockUpgrades: [
+      UnlockUpgrade.whileCombo('music', 'damage', 1.25),
+      UnlockUpgrade.whileCombo('music', 'critical-damage', 1.5),
+      UnlockUpgrade.whileCombo('music', 'force-critical', 1),
+    ],
     code: `setcpm(88/4)
 
 // Mélodie
@@ -72,9 +70,11 @@ $bass: note("<  45 ~ 52 ~ 48 ~ 52 ~  43 ~ 50 ~ 47 ~ 50 ~ 41 ~ 48 ~ 45 ~ 48 ~  40
     cpm: 96 / 4,
     beats: 4,
     cooldownSeconds: 60,
-    damageMultiplier: 1.15,
-    criticalDamageMultiplier: 1.25,
-    secondary: 'constant-monsters',
+    unlockUpgrades: [
+      UnlockUpgrade.whileCombo('music', 'damage', 1.15),
+      UnlockUpgrade.whileCombo('music', 'critical-damage', 1.25),
+      UnlockUpgrade.whileCombo('music', 'constant-monsters', 1),
+    ],
     code: `setcpm(96/4)
 note("<c2 eb2 g2 bb2>*4").sound("sine").gain(0.28).room(0.4)
 `,
@@ -132,9 +132,14 @@ export interface MusicSaveData {
 
 const BEAT_COLORS = ['#6d5efc', '#3d7eff', '#2ec4d6', '#ff8066', '#c084fc', '#47e88f'];
 
-export function musicSecondaryLabel(effect: MusicSecondaryEffect): string {
-  if (effect === 'crit-only') return 'Combo : tous les coups sont critiques';
-  return 'Combo : les monstres apparaissent en continu';
+export function musicUpgradeValue(upgrades: readonly UnlockUpgrade[], type: string, fallback = 0): number {
+  return upgrades.find((upgrade) => upgrade.unlockId === 'music' && upgrade.type === type)?.value ?? fallback;
+}
+
+export function musicSecondaryLabel(upgrades: readonly UnlockUpgrade[]): string {
+  if (musicUpgradeValue(upgrades, 'force-critical') > 0) return 'Combo : tous les coups sont critiques';
+  if (musicUpgradeValue(upgrades, 'constant-monsters') > 0) return 'Combo : les monstres apparaissent en continu';
+  return '';
 }
 
 export function musicBeatColor(beatNumber: number, index: number, current: boolean): string {

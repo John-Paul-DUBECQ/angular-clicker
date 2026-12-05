@@ -1,5 +1,5 @@
 import { MONSTER_BIOMES, MonsterBiomeId } from './monster-biome.model';
-import { FamiliarPassive } from './monster.model';
+import { FamiliarActionChoice, FamiliarPassive } from './monster.model';
 
 const PASSIVE_PLACE: Record<MonsterBiomeId, string> = {
   forest: 'dans la forêt',
@@ -17,6 +17,9 @@ export interface FamiliarSaveData {
   levels: Record<string, number>;
   incubations: IncubationSave[];
   unlockedSlots: number;
+  actionReadyAt?: Record<string, number>;
+  autoEggEnabled?: boolean;
+  autoEggNextAt?: number;
 }
 
 export interface FamiliarView {
@@ -27,10 +30,23 @@ export interface FamiliarView {
   level: number;
   damagePerSecond: number;
   passiveLabel: string | null;
-  canSpawn: boolean;
-  canChooseSpawn: boolean;
-  canCallMerchant: boolean;
-  canChooseMerchant: boolean;
+  actions: FamiliarActionView[];
+}
+
+export interface FamiliarActionView {
+  id: string;
+  label: string;
+  choice: FamiliarActionChoice | null;
+  canChoose: boolean;
+  choices: { id: string; name: string }[];
+  cooldownSeconds: number;
+  remainingSeconds: number;
+}
+
+export interface AutoEggView {
+  intervalSeconds: number;
+  enabled: boolean;
+  remainingSeconds: number;
 }
 
 export interface EggStockView {
@@ -63,15 +79,18 @@ export interface BreedingView {
   eggs: EggStockView[];
   slots: EggIncubationView[];
   nextSlot: EggSlotOfferView | null;
-  spawnChoices: { id: string; name: string }[];
-  merchantChoices: { id: string; name: string }[];
+  luck: number;
+  /** Chance de drop d'œuf par monstre, chance comprise. */
+  eggDropChance: number;
+  /** Chance ajoutée par un point de luck. */
+  eggDropPerLuck: number;
+  autoEgg: AutoEggView | null;
 }
 
 export function passiveLabel(
   passive: FamiliarPassive | undefined,
   level: number,
-  total: number,
-  choiceLevel = 5
+  total: number
 ): string | null {
   if (!passive) return null;
   const shownLevel = Math.max(level, 1);
@@ -85,16 +104,6 @@ export function passiveLabel(
   if (passive.kind === 'luck') {
     const luck = level > 0 ? total : passive.perLevel;
     return `Chance +${formatPassiveAmount(luck)}.`;
-  }
-  if (passive.kind === 'spawn-monster') {
-    return level >= choiceLevel
-      ? 'Peut invoquer un monstre choisi de la zone.'
-      : `Invoque un monstre de la zone. Choix au niveau ${choiceLevel}.`;
-  }
-  if (passive.kind === 'call-merchant') {
-    return level >= choiceLevel
-      ? 'Peut appeler un marchand choisi.'
-      : `Appelle un marchand itinérant. Choix au niveau ${choiceLevel}.`;
   }
   return null;
 }

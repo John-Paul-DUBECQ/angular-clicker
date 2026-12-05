@@ -56,11 +56,8 @@ export class ShopStateService {
   }
 
   getPowerManaMultiplier(powerId: string): number {
-    const factor = this.shopItems
-      .filter((i) => i.bought && i.powerId === powerId && i.powerManaFactor != null)
-      .reduce((p, i) => p * (i.powerManaFactor ?? 1), 1);
     const reduction = this.getUnlockBonus(`power:${powerId}`, 'mana-cost');
-    return Math.max(0.1, factor * (1 - reduction));
+    return Math.max(0.1, 1 - reduction);
   }
 
   getPowerCooldownSeconds(powerId: string, baseCooldownSeconds: number): number {
@@ -82,16 +79,12 @@ export class ShopStateService {
 
   /** Bonus mana max des items achetés (s'ajoute à la base + bonus Magicien). */
   getManaMaxBonus(): number {
-    return this.shopItems
-      .filter((i) => i.bought && i.manaMaxBonus != null)
-      .reduce((s, i) => s + (i.manaMaxBonus ?? 0), 0);
+    return this.getUnlockBonus('mana', 'max');
   }
 
   /** Bonus régénération mana (mana/s) des items achetés. */
   getManaRegenBonus(): number {
-    return this.shopItems
-      .filter((i) => i.bought && i.manaRegenBonus != null)
-      .reduce((s, i) => s + (i.manaRegenBonus ?? 0), 0);
+    return this.getUnlockBonus('mana', 'regen');
   }
 
   getShopItemsView(
@@ -117,6 +110,9 @@ export class ShopStateService {
     if (shopItem.bought || !this.resources.canSpend(shopItem.price)) return false;
     this.resources.spendClicks(shopItem.price);
     shopItem.bought = true;
+    if (shopItem.unlockUpgrade?.duration === 'temporary') {
+      this.unlockUpgrades.activate(shopItem.unlockUpgrade);
+    }
     return true;
   }
 }

@@ -1,5 +1,6 @@
 import { Power } from "./power.model";
 import { UnlockMethod } from '../unlocks/unlock-method';
+import { UnlockUpgrade } from '../unlocks/unlock-upgrade';
 import { MONSTER_WORKER_INDEX } from '../unlocks/monster-unlock';
 import { VESSEL_WORKER_INDEX } from '../unlocks/vessel';
 import { POWER_WORKER_INDEX } from '../unlocks/worker-indexes';
@@ -15,6 +16,9 @@ export const listPower: Power[] = [
     manaCost: 200,
     cooldownSeconds: 120,
     unlockMethod: UnlockMethod.workerLevel(POWER_WORKER_INDEX, 1),
+    unlockUpgrades: [
+      UnlockUpgrade.temporary('damage', 'multiplier', 2, 60),
+    ],
   },
   {
     id: 'weakness',
@@ -26,6 +30,10 @@ export const listPower: Power[] = [
     manaCost: 400,
     cooldownSeconds: 300,
     unlockMethod: UnlockMethod.workerLevel(POWER_WORKER_INDEX, 9),
+    unlockUpgrades: [
+      UnlockUpgrade.temporary('streak', 'combo-multiplier', 0.5, 60),
+      UnlockUpgrade.temporary('streak', 'speed-multiplier', 0.5, 60),
+    ],
   },
   {
     id: 'spawn-mob',
@@ -41,6 +49,9 @@ export const listPower: Power[] = [
       UnlockMethod.workerLevel(POWER_WORKER_INDEX, 1),
       UnlockMethod.workerLevel(MONSTER_WORKER_INDEX, 1)
     ),
+    unlockUpgrades: [
+      UnlockUpgrade.temporary('monster', 'force-spawn', 1, 0),
+    ],
   },
   {
     id: 'monster-time',
@@ -55,6 +66,9 @@ export const listPower: Power[] = [
       UnlockMethod.workerLevel(POWER_WORKER_INDEX, 5),
       UnlockMethod.workerLevel(MONSTER_WORKER_INDEX, 1)
     ),
+    unlockUpgrades: [
+      UnlockUpgrade.temporary('monster', 'bonus-seconds', 30, 0),
+    ],
   },
   {
     id: 'vessel-rush',
@@ -70,5 +84,9 @@ export const listPower: Power[] = [
       UnlockMethod.workerLevel(POWER_WORKER_INDEX, 1),
       UnlockMethod.workerLevel(VESSEL_WORKER_INDEX, 25)
     ),
+    unlockUpgrades: [
+      UnlockUpgrade.temporary('vessel-rush', 'base-count', 10, 0),
+      UnlockUpgrade.temporary('vessel-rush', 'base-duration', 3, 3),
+    ],
   },
 ];

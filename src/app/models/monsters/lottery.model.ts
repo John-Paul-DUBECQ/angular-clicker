@@ -151,6 +151,7 @@ export const LIST_CHEST: ChestDefinition[] = [
       { resourceId: eggResourceId('monster1'), amount: 1, probability: 8, unlockMethod: EGG_CHEST_UNLOCK },
       { resourceId: eggResourceId('monster7'), amount: 1, probability: 10, unlockMethod: UnlockMethod.plannedCombatCompleted('planned-beach-01') },
       { resourceId: eggResourceId('monster5'), amount: 1, probability: 10, unlockMethod: UnlockMethod.plannedCombatCompleted('planned-beach-01') },
+      { resourceId: eggResourceId('monster10'), amount: 1, probability: 20, unlockMethod: UnlockMethod.plannedCombatCompleted('planned-mine-01') },
     ],
   },
   {
@@ -164,7 +165,8 @@ export const LIST_CHEST: ChestDefinition[] = [
       { resourceId: 'ticket', amount: 1, probability: 25 },
       { resourceId: eggResourceId('monster3'), amount: 1, probability: 6, unlockMethod: EGG_CHEST_UNLOCK },
       { resourceId: eggResourceId('monster4'), amount: 1, probability: 6, unlockMethod: UnlockMethod.plannedCombatCompleted('planned-beach-01') },
-      { resourceId: eggResourceId('monster8'), amount: 1, probability: 2, unlockMethod: EGG_CHEST_UNLOCK },
+      { resourceId: eggResourceId('monster8'), amount: 1, probability: 4, unlockMethod: EGG_CHEST_UNLOCK },
+      { resourceId: eggResourceId('monster9'), amount: 1, probability: 10, unlockMethod: UnlockMethod.plannedCombatCompleted('planned-mine-01') },
       {
         resourceId: 'detritus',
         amount: 1,

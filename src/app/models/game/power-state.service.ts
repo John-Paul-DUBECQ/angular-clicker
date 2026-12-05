@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, Optional } from '@angular/core';
 import { Power, getPowerDoesAppearInGame } from '../powers/power.model';
 import { PowerEffect } from '../powers/power-effect.types';
 import { ResourcesService } from './resources.service';
@@ -10,6 +10,8 @@ import { MONSTER_TIME_POWER_ID, monsterTimeEffect } from '../powers/effects/mons
 import { MonsterStateService } from './monster-state.service';
 import { GetShopMultiplierForWorker, WorkerStateService } from './worker-state.service';
 import { VESSEL_RUSH_POWER_ID, vesselRushEffect } from '../powers/effects/vessel-rush-effect';
+import { UnlockUpgradeService } from './unlock-upgrade.service';
+import { UnlockUpgrade } from '../unlocks/unlock-upgrade';
 
 /** Registre des effets par id de pouvoir. Un fichier par power, enregistré ici. */
 const POWER_EFFECTS: Map<string, PowerEffect> = new Map([
@@ -41,8 +43,14 @@ export class PowerStateService {
   constructor(
     private resources: ResourcesService,
     private monsterState: MonsterStateService,
-    private workerState: WorkerStateService
-  ) {}
+    private workerState: WorkerStateService,
+    @Optional() private unlockUpgrades?: UnlockUpgradeService
+  ) {
+    unlockUpgrades?.register({
+      id: 'power',
+      activeUpgrades: () => this.activeUpgrades(),
+    });
+  }
 
   getPowersAvailable(): Power[] {
     return this.powersAvailable;
@@ -138,19 +146,22 @@ export class PowerStateService {
 
     const context = {
       setDamageBuff: (mult: number, durationSeconds: number) => {
-        this.damageBuffUntil = Date.now() + durationSeconds * upgrades.duration * 1000;
-        this.damageBuffMultiplier = mult * upgrades.strength;
+        const tuned = this.tune(power.id, mult, durationSeconds, upgrades, 'grow');
+        this.damageBuffUntil = Date.now() + tuned.seconds * 1000;
+        this.damageBuffMultiplier = tuned.value;
       },
       setComboMultiplier: (mult: number, durationSeconds: number) => {
-        this.weaknessBuffUntil = Date.now() + durationSeconds * upgrades.duration * 1000;
-        this.weaknessComboMultiplier = Math.max(0.05, mult / upgrades.strength);
+        const tuned = this.tune(power.id, mult, durationSeconds, upgrades, 'shrink');
+        this.weaknessBuffUntil = Date.now() + tuned.seconds * 1000;
+        this.weaknessComboMultiplier = tuned.value;
       },
       setSpeedDecrease: (mult: number, durationSeconds: number) => {
+        const tuned = this.tune(power.id, mult, durationSeconds, upgrades, 'shrink');
         this.weaknessBuffUntil = Math.max(
           this.weaknessBuffUntil,
-          Date.now() + durationSeconds * upgrades.duration * 1000
+          Date.now() + tuned.seconds * 1000
         );
-        this.weaknessSpeedMultiplier = Math.max(0.05, mult / upgrades.strength);
+        this.weaknessSpeedMultiplier = tuned.value;
       },
       spawnMonster: () => {
         const workers = this.workerState.getWorkers();
@@ -158,10 +169,18 @@ export class PowerStateService {
         this.monsterState.forceSpawnNext(workers, workersAvailable, getShopMult);
       },
       addMonsterTime: (seconds: number) => {
-        this.monsterState.addTimeToCurrentMonster(seconds * upgrades.duration);
+        const extra = this.spellBonus(power.id);
+        this.monsterState.addTimeToCurrentMonster(
+          (seconds + extra.effect + extra.seconds) * upgrades.duration
+        );
       },
-      summonVessels: (count: number, durationSeconds: number) =>
-        summonVessels(count, durationSeconds * upgrades.duration),
+      summonVessels: (count: number, durationSeconds: number) => {
+        const extra = this.spellBonus(power.id);
+        summonVessels(
+          count + extra.effect,
+          (durationSeconds + extra.seconds) * upgrades.duration
+        );
+      },
     };
     effect(context);
     const cooldownSeconds = effectiveCooldownSeconds ?? power.cooldownSeconds;
@@ -263,5 +282,50 @@ export class PowerStateService {
     Object.entries(cooldowns).forEach(([powerId, remaining]) => {
       if (remaining > 0) this.cooldownUntilByPowerId.set(powerId, now + remaining * 1000);
     });
+  }
+
+  /** Buffs en cours. Les actions instantanées (invocation, temps, vaisseaux) ne restent pas actives. */
+  private activeUpgrades(): UnlockUpgrade[] {
+    const now = Date.now();
+    const upgrades: UnlockUpgrade[] = [];
+    if (now < this.damageBuffUntil) {
+      const seconds = Math.max(0, (this.damageBuffUntil - now) / 1000);
+      upgrades.push(UnlockUpgrade.temporary('damage', 'multiplier', this.damageBuffMultiplier, seconds));
+    }
+    if (now < this.weaknessBuffUntil) {
+      const seconds = Math.max(0, (this.weaknessBuffUntil - now) / 1000);
+      upgrades.push(UnlockUpgrade.temporary('streak', 'combo-multiplier', this.weaknessComboMultiplier, seconds));
+      upgrades.push(UnlockUpgrade.temporary('streak', 'speed-multiplier', this.weaknessSpeedMultiplier, seconds));
+    }
+    return upgrades;
+  }
+
+  /**
+   * `effect` s'ajoute à la valeur du sort, `buff-seconds` à sa durée.
+   * `strength` et `duration` restent des pourcentages.
+   * grow : 힘, le bonus rend l'effet plus grand. shrink : 약점, il rend le multiplicateur plus petit.
+   */
+  private tune(
+    powerId: string,
+    baseValue: number,
+    baseSeconds: number,
+    upgrades: PowerUpgradeMultipliers,
+    mode: 'grow' | 'shrink'
+  ): { value: number; seconds: number } {
+    const extra = this.spellBonus(powerId);
+    const strengthened = mode === 'grow'
+      ? (baseValue + extra.effect) * upgrades.strength
+      : Math.max(0.05, (baseValue - extra.effect) / upgrades.strength);
+    return {
+      value: strengthened,
+      seconds: Math.max(0, (baseSeconds + extra.seconds) * upgrades.duration),
+    };
+  }
+
+  private spellBonus(powerId: string): { effect: number; seconds: number } {
+    return {
+      effect: this.unlockUpgrades?.getBonus(`power:${powerId}`, 'effect') ?? 0,
+      seconds: this.unlockUpgrades?.getBonus(`power:${powerId}`, 'buff-seconds') ?? 0,
+    };
   }
 }

@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, Optional } from '@angular/core';
 import { UnlockContext } from '../unlocks/unlock-method';
 import {
   EMPTY_MUSIC_MODIFIERS,
@@ -6,13 +6,15 @@ import {
   MUSIC_UNLOCK,
   MusicModifiers,
   MusicSaveData,
-  MusicSecondaryEffect,
   MusicSongDefinition,
   MusicView,
   musicBeatColor,
   musicSecondaryLabel,
+  musicUpgradeValue,
 } from './music.model';
 import { StrudelPlayerService } from './strudel-player.service';
+import { UnlockUpgradeService } from '../game/unlock-upgrade.service';
+import { UnlockUpgrade } from '../unlocks/unlock-upgrade';
 
 interface ActivePerformance {
   songId: string;
@@ -23,9 +25,6 @@ interface ActivePerformance {
   combo: number;
   lastBeat: number;
   hitThisBeat: boolean;
-  secondary: MusicSecondaryEffect;
-  damageMultiplier: number;
-  criticalDamageMultiplier: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -33,7 +32,15 @@ export class MusicStateService {
   private cooldownEndsAt: Record<string, number> = {};
   private active: ActivePerformance | null = null;
 
-  constructor(private player: StrudelPlayerService) {}
+  constructor(
+    private player: StrudelPlayerService,
+    @Optional() unlockUpgrades?: UnlockUpgradeService
+  ) {
+    unlockUpgrades?.register({
+      id: 'music',
+      activeUpgrades: () => this.comboUpgrades(),
+    });
+  }
 
   getSaveData(): MusicSaveData {
     return { cooldownEndsAt: { ...this.cooldownEndsAt } };
@@ -68,9 +75,6 @@ export class MusicStateService {
       combo: 0,
       lastBeat: 0,
       hitThisBeat: false,
-      secondary: song.secondary,
-      damageMultiplier: song.damageMultiplier,
-      criticalDamageMultiplier: song.criticalDamageMultiplier,
     };
     this.player.play(song.code);
     return true;
@@ -113,13 +117,13 @@ export class MusicStateService {
   }
 
   getModifiers(): MusicModifiers {
-    const active = this.active;
-    if (!active || active.combo < 1) return EMPTY_MUSIC_MODIFIERS;
+    const upgrades = this.comboUpgrades();
+    if (upgrades.length === 0) return EMPTY_MUSIC_MODIFIERS;
     return {
-      damageMultiplier: active.damageMultiplier,
-      criticalDamageMultiplier: active.criticalDamageMultiplier,
-      forceCritical: active.secondary === 'crit-only',
-      constantMonsters: active.secondary === 'constant-monsters',
+      damageMultiplier: musicUpgradeValue(upgrades, 'damage', 1) || 1,
+      criticalDamageMultiplier: musicUpgradeValue(upgrades, 'critical-damage', 1) || 1,
+      forceCritical: musicUpgradeValue(upgrades, 'force-critical') > 0,
+      constantMonsters: musicUpgradeValue(upgrades, 'constant-monsters') > 0,
     };
   }
 
@@ -162,6 +166,11 @@ export class MusicStateService {
   }
 
 
+  private comboUpgrades(): readonly UnlockUpgrade[] {
+    if (!this.active || this.active.combo < 1) return [];
+    return MUSIC_SONGS.find((song) => song.id === this.active?.songId)?.unlockUpgrades ?? [];
+  }
+
   private finish(now: number): void {
     const active = this.active;
     if (!active) return;
@@ -189,9 +198,9 @@ export class MusicStateService {
       remainingSeconds: playing
         ? Math.max(0, Math.ceil((active.endsAt - now) / 1000))
         : cooldownLeft,
-      damageMultiplier: song.damageMultiplier,
-      criticalDamageMultiplier: song.criticalDamageMultiplier,
-      secondaryLabel: musicSecondaryLabel(song.secondary),
+      damageMultiplier: musicUpgradeValue(song.unlockUpgrades, 'damage', 1) || 1,
+      criticalDamageMultiplier: musicUpgradeValue(song.unlockUpgrades, 'critical-damage', 1) || 1,
+      secondaryLabel: musicSecondaryLabel(song.unlockUpgrades),
       canPlay: unlocked && !this.active && cooldownLeft <= 0,
       playing,
       combo: active?.combo ?? 0,

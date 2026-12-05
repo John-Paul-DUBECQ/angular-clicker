@@ -123,6 +123,12 @@ export class VesselService {
     }
   }
 
+  /** Fait apparaître des vaisseaux tout de suite. */
+  spawnNow(count: number): void {
+    const vesselCount = Math.max(0, Math.floor(count));
+    for (let index = 0; index < vesselCount; index += 1) this.spawnVessel();
+  }
+
   /** Fait apparaître une vague de vaisseaux répartie sur la durée indiquée. */
   summonVesselRush(count: number, durationSeconds: number): void {
     const vesselCount = Math.max(0, Math.floor(count));

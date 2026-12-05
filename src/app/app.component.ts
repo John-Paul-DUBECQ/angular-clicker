@@ -18,7 +18,8 @@ import { LoreNotificationService, LorePayload } from './models/lore/lore-notific
 import { listMonster } from './models/monsters/list-monster';
 import { Monster } from './models/monsters/monster.model';
 import { MONSTER_ZONES, MonsterBiomeId, MonsterZoneId } from './models/monsters/monster-biome.model';
-import { FamiliarView } from './models/monsters/familiar.model';
+import { plannedCombatCount } from './models/monsters/list-planned-combat';
+import { FamiliarActionView, FamiliarView } from './models/monsters/familiar.model';
 import { MissionSlotView } from './models/missions/mission.model';
 import { ChestDefinition, LIST_CHEST, LOTTERY_LOOT, LotteryLootDrop, getLotteryLuckBonus } from './models/monsters/lottery.model';
 import {
@@ -42,17 +43,16 @@ import Swal from 'sweetalert2';
 })
 export class AppComponent implements OnInit, OnDestroy {
   title = 'Clicker Game';
-  mobileScreen: 'game' | 'shop' | 'workers' | 'combat' | 'settings' | 'missions' | 'traders' | 'music' = 'game';
+  /** Sur téléphone, l'écran de jeu remplace la colonne de menus. */
+  mobileOnGame = true;
   mobileMenuVisible = false;
   workerView: 'workers' | 'essenceShop' | 'quests' = 'workers';
-  desktopView: 'characters' | 'houses' | 'shop' | 'essenceShop' | 'quests' | 'kitchen' | 'garden' | 'breeding' | 'missions' | 'lottery' | 'traders' | 'music' = 'characters';
+  desktopView: 'characters' | 'houses' | 'shop' | 'essenceShop' | 'quests' | 'kitchen' | 'garden' | 'breeding' | 'eggs' | 'missions' | 'lottery' | 'traders' | 'music' = 'characters';
   selectedTraderId: string | null = null;
   devCommand = '';
   devCommandMessage = '';
-  breedingView: 'monsters' | 'eggs' = 'monsters';
   familiarBiome: MonsterBiomeId | 'all' = 'all';
-  spawnMonsterChoice = '';
-  merchantChoice = '';
+  actionChoice: Record<string, string> = {};
   eggChoiceBySlot: Record<number, string> = {};
   readonly resourceTradeQuantities: ResourceTradeQuantity[] = [1, 10, 100, 1000, 'max'];
   tradeQuantity: ResourceTradeQuantity = 1;
@@ -636,6 +636,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   startPlannedCombat(combatId: string): void {
     if (this.gameState.startPlannedCombat(combatId)) {
+      this.focusCombatStage();
       this.refreshGameState();
     }
   }
@@ -669,9 +670,13 @@ export class AppComponent implements OnInit, OnDestroy {
     );
   }
 
-  getCompletedBiomeLevels(biome: MonsterBiomeId): number {
+  zoneLevelCount(zoneId: MonsterZoneId): number {
+    return plannedCombatCount(zoneId);
+  }
+
+  getCompletedZoneLevels(zoneId: MonsterZoneId): number {
     return (this.game.plannedCombats ?? []).filter(
-      (combat) => combat.biome === biome && combat.wins > 0
+      (combat) => combat.biome === zoneId && combat.wins > 0
     ).length;
   }
 
@@ -699,14 +704,21 @@ export class AppComponent implements OnInit, OnDestroy {
     if (this.gameState.unlockEggSlot()) this.refreshGameState();
   }
 
-  spawnFamiliarMonster(choose: boolean): void {
-    const spawned = this.gameState.spawnFamiliarMonster(choose ? this.spawnMonsterChoice : undefined);
-    if (spawned) this.refreshGameState();
+  setActionChoice(actionId: string, choiceId: string): void {
+    this.actionChoice = { ...this.actionChoice, [actionId]: choiceId };
   }
 
-  callFamiliarMerchant(choose: boolean): void {
-    const called = this.gameState.callFamiliarMerchant(choose ? this.merchantChoice : undefined);
-    if (called) this.refreshGameState();
+  useFamiliarAction(monsterId: string, action: FamiliarActionView): void {
+    const choice = action.canChoose ? this.actionChoice[`${monsterId}:${action.id}`] : undefined;
+    if (action.canChoose && !choice) return;
+    const used = this.gameState.useFamiliarAction(monsterId, action.id, choice);
+    if (!used) return;
+    if (action.choice === 'monster') this.focusCombatStage();
+    this.refreshGameState();
+  }
+
+  toggleAutoEggs(): void {
+    if (this.gameState.toggleAutoEggs()) this.refreshGameState();
   }
 
   trackByIndex(index: number, _worker: WorkerAuto): number {
@@ -908,7 +920,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   startPrime(offerId: string): void {
     if (!this.gameState.startPrime(offerId)) return;
-    if (this.mobileScreen === 'missions') this.mobileScreen = 'game';
+    this.focusCombatStage();
     this.refreshGameState();
   }
 
@@ -1118,16 +1130,12 @@ export class AppComponent implements OnInit, OnDestroy {
       .filter((entry) => this.gameState.isEssenceShopItemUnlocked(entry.index));
   }
 
-  setWorkerView(view: 'workers' | 'essenceShop' | 'quests'): void {
-    this.workerView = view;
-    if (view === 'essenceShop' && this.game.essenceShopUnlocked && !this.essenceShopSeen) {
-      this.essenceShopSeen = true;
-      this.persistNavigationNotificationState();
-    }
-  }
-
-  setDesktopView(view: 'characters' | 'houses' | 'shop' | 'essenceShop' | 'quests' | 'kitchen' | 'garden' | 'breeding' | 'missions' | 'lottery' | 'traders' | 'music'): void {
+  setDesktopView(view: 'characters' | 'houses' | 'shop' | 'essenceShop' | 'quests' | 'kitchen' | 'garden' | 'breeding' | 'eggs' | 'missions' | 'lottery' | 'traders' | 'music'): void {
     this.desktopView = view;
+    if (window.matchMedia('(max-width: 700px)').matches) {
+      this.mobileOnGame = false;
+    }
+    this.mobileMenuVisible = false;
     if (view === 'characters') {
       this.workerView = 'workers';
     }
@@ -1216,18 +1224,49 @@ export class AppComponent implements OnInit, OnDestroy {
     event?.stopPropagation();
     this.settingsVisible = true;
     this.settingsTab = 'items';
+    this.mobileMenuVisible = false;
+  }
+
+  get mobileTitle(): string {
+    if (this.mobileOnGame) return 'Jeu';
+    const labels: Record<typeof this.desktopView, string> = {
+      characters: 'Personnages',
+      houses: 'Maisons',
+      shop: 'Shop',
+      essenceShop: 'Essence',
+      quests: 'Aventures',
+      kitchen: 'Cuisine',
+      garden: 'Jardin',
+      breeding: 'Familiers',
+      eggs: 'Œufs',
+      missions: 'Missions',
+      lottery: 'Loterie',
+      traders: 'Marchands',
+      music: 'Musique',
+    };
+    return labels[this.desktopView];
+  }
+
+  showGameScreen(): void {
+    this.focusCombatStage();
+  }
+
+  isSectionActive(view: typeof this.desktopView): boolean {
+    const onPhone = window.matchMedia('(max-width: 700px)').matches;
+    return this.desktopView === view && !(onPhone && this.mobileOnGame);
+  }
+
+  onMusicStarted(): void {
+    this.focusCombatStage();
+  }
+
+  private focusCombatStage(): void {
+    this.mobileOnGame = true;
+    this.mobileMenuVisible = false;
   }
 
   closeSettings(): void {
     this.settingsVisible = false;
-  }
-
-  setMobileScreen(screen: 'game' | 'shop' | 'workers' | 'combat' | 'settings' | 'missions' | 'traders' | 'music'): void {
-    this.mobileScreen = screen;
-    this.mobileMenuVisible = false;
-    if (screen === 'missions' && this.hasNewMissions) {
-      this.gameState.markMissionsSeen();
-    }
   }
 
   toggleMobileMenu(event?: MouseEvent): void {

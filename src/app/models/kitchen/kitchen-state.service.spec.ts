@@ -5,6 +5,7 @@ import { ShopStateService } from '../game/shop-state.service';
 import { UnlockUpgradeService } from '../game/unlock-upgrade.service';
 import { ShopItem } from '../shop-item';
 import { UnlockContext } from '../unlocks/unlock-method';
+import { UnlockUpgrade } from '../unlocks/unlock-upgrade';
 import { applyDishEffect, emptyKitchenModifiers } from './dish.model';
 import { KitchenStateService } from './kitchen-state.service';
 import { KITCHEN_EXPLORER_INDEX } from './kitchen-unlock';
@@ -75,7 +76,7 @@ describe('KitchenStateService', () => {
       doesAppearInGame: true,
       bought: true,
       value: 1,
-      unlockUpgrade: { unlockId: 'dish:ragout-de-mosh', type: 'monsterSpawnRateMultiplier', value: 0.1 },
+      unlockUpgrade: UnlockUpgrade.permanent('dish:ragout-de-mosh', 'monsterSpawnRateMultiplier', 0.1),
     };
     const duration: ShopItem = {
       name: 'Cuisson test',
@@ -84,7 +85,7 @@ describe('KitchenStateService', () => {
       doesAppearInGame: true,
       bought: true,
       value: 1,
-      unlockUpgrade: { unlockId: 'dish:ragout-de-mosh', type: 'duration', value: 12 },
+      unlockUpgrade: UnlockUpgrade.permanent('dish:ragout-de-mosh', 'duration', 12),
     };
     upgrades.setShopItems([...shopItems, power, duration]);
     const house = houses.getHousesView(0, 0, 60)
@@ -113,7 +114,7 @@ describe('KitchenStateService', () => {
       description: '',
       price: 0,
       bought: true,
-      unlockUpgrade: { unlockId: 'dish:ration-de-chasseur', type: 'vesselSpawnRateMultiplier', value: 0.3 },
+      unlockUpgrade: UnlockUpgrade.permanent('dish:ration-de-chasseur', 'vesselSpawnRateMultiplier', 0.3),
     }]);
 
     expect(kitchen.getModifiers().vesselSpawnRateMultiplier).toBe(1);

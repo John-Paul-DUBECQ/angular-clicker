@@ -1,6 +1,7 @@
 import { Component, ElementRef, EventEmitter, Input, Output, ViewChild } from '@angular/core';
-import { EssenceShopItem, linearPercentAdded, scaledLevelWeight, totalPercentAdded } from '../models/essence-shop-item';
+import { EssenceShopItem, scaledUpgradeTotal } from '../models/essence-shop-item';
 import { GameStateService } from '../models/game/game-state.service';
+import { UnlockUpgrade } from '../models/unlocks/unlock-upgrade';
 
 const POPUP_OFFSET = 12;
 const POPUP_VIEWPORT_MARGIN = 12;
@@ -36,61 +37,27 @@ export class EssenceShopItemAreaComponent {
 	}
 
 	get effectLabel(): string {
-		return this.effectLabels[this.item.effectType] || 'Effet';
+		return this.effects[0]?.label ?? 'Effet';
 	}
 
 	get effectPercent(): string {
-		return this.formatPoints(linearPercentAdded(this.item.effectValue, this.item.level));
+		return this.effects[0]?.percent ?? '';
 	}
 
 	get effects(): Array<{ label: string; percent: string; value: number }> {
-		const effects: Array<{ label: string; percent: string; value: number }> = [];
-		if (this.item.effectType !== 'passive') {
-			const added = linearPercentAdded(this.item.effectValue, this.item.level);
-			effects.push({
-				label: this.effectLabels[this.item.effectType] || 'Effet',
-				percent: this.formatPoints(added),
-				value: added,
-			});
-		}
-
-		if (this.item.secondaryEssenceMode === 'flat') {
-			const perLevel = this.item.secondaryEssenceFlat ?? 0;
-			const total = perLevel * Math.max(1, this.item.level);
-			effects.push({
-				label: this.effectLabels.essence,
-				percent: `${total >= 0 ? '+' : ''}${total} essence`,
-				value: total,
-			});
-		} else if (this.item.secondaryEssenceMultiplier != null) {
-			const added = totalPercentAdded(this.item.secondaryEssenceMultiplier, this.item.level);
-			effects.push({
-				label: this.effectLabels.essence,
-				percent: this.formatPoints(added),
-				value: added,
-			});
-		}
-
-		if (this.item.passiveUpgrade) {
-			const weight = this.item.level <= 0 ? 1 : scaledLevelWeight(this.item.level);
-			const added = Math.round(this.item.passiveUpgrade.perLevel * weight * 100);
-			effects.push({
-				label: 'Passif',
-				percent: this.formatPoints(added),
-				value: added,
-			});
-		}
-
-		return effects.sort((first, second) => second.value - first.value);
+		const shownLevel = Math.max(1, this.item.level);
+		return this.item.unlockUpgrades.map((entry) => {
+			const total = scaledUpgradeTotal(entry, shownLevel);
+			const flat = entry.upgrade.type === 'essence-flat';
+			return {
+				label: essenceUpgradeLabel(entry.upgrade),
+				percent: flat
+					? `${total >= 0 ? '+' : ''}${total} essence`
+					: this.formatPoints(Math.round(total * 100)),
+				value: flat ? total : Math.round(total * 100),
+			};
+		}).sort((first, second) => second.value - first.value);
 	}
-
-	private readonly effectLabels: Record<string, string> = {
-		spawnRate: 'Apparition',
-		essence: 'Essence',
-		hp: 'PV des monstres',
-		time: 'Temps de combat',
-		passive: 'Passif',
-	};
 
 	private formatPoints(percent: number): string {
 		return `${percent >= 0 ? '+' : ''}${percent} %`;
@@ -125,4 +92,13 @@ export class EssenceShopItemAreaComponent {
 		if (rect.bottom > window.innerHeight - margin) top -= rect.bottom - (window.innerHeight - margin);
 		this.popupStyle = { left: `${left}px`, top: `${top}px` };
 	}
+}
+
+function essenceUpgradeLabel(upgrade: UnlockUpgrade): string {
+	if (upgrade.type === 'spawn-rate') return 'Apparition';
+	if (upgrade.type === 'essence' || upgrade.type === 'essence-flat') return 'Essence';
+	if (upgrade.type === 'hp') return 'PV des monstres';
+	if (upgrade.type === 'time') return 'Temps de combat';
+	if (upgrade.unlockId.startsWith('familiar:')) return 'Passif';
+	return upgrade.type;
 }

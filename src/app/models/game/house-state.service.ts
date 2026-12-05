@@ -10,6 +10,7 @@ import { UnlockMethod } from '../unlocks/unlock-method';
 import { VESSEL_WORKER_INDEX } from '../unlocks/vessel';
 import { SUN_WORKER_INDEX } from '../unlocks/sun-unlock';
 import { UnlockUpgradeService } from './unlock-upgrade.service';
+import { UnlockUpgrade } from '../unlocks/unlock-upgrade';
 import { LIST_DISH } from '../kitchen/list-dish';
 import { KITCHEN_EXPLORER_INDEX } from '../kitchen/kitchen-unlock';
 import { DISH_EFFECT_MODIFIER, DishEffectKind, KitchenModifiers, describeDishEffect } from '../kitchen/dish.model';
@@ -278,7 +279,12 @@ export class HouseStateService {
   constructor(
     private resources: ResourcesService,
     @Optional() private unlockUpgrades?: UnlockUpgradeService
-  ) {}
+  ) {
+    this.unlockUpgrades?.register({
+      id: 'house-familiar',
+      activeUpgrades: () => this.familiarUnlockUpgrades(),
+    });
+  }
 
   getHousesView(
     geometerLevel = 0,
@@ -408,11 +414,23 @@ export class HouseStateService {
   }
 
   getFamiliarUpgrade(upgradeId: string, type: string): number {
-    return this.houses.reduce((total, house) => {
+    return this.familiarUnlockUpgrades()
+      .filter((upgrade) => upgrade.matches(upgradeId, type))
+      .reduce((total, upgrade) => total + upgrade.value, 0);
+  }
+
+  private familiarUnlockUpgrades(): UnlockUpgrade[] {
+    const upgrades: UnlockUpgrade[] = [];
+    this.houses.forEach((house) => {
       const upgrade = house.familiarUpgrade;
-      if (!upgrade || !house.unlocked || upgrade.upgradeId !== upgradeId || upgrade.type !== type) return total;
-      return total + house.level * upgrade.bonusPerLevel;
-    }, 0);
+      if (!upgrade || !house.unlocked || house.level <= 0) return;
+      upgrades.push(UnlockUpgrade.permanent(
+        upgrade.upgradeId,
+        upgrade.type,
+        house.level * upgrade.bonusPerLevel
+      ));
+    });
+    return upgrades;
   }
 
   getDishUpgradeBonuses(dishId: string): { duration: number; modifiers: Partial<KitchenModifiers> } {

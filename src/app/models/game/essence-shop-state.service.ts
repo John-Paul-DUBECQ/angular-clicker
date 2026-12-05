@@ -1,8 +1,9 @@
 import { Injectable, Optional } from '@angular/core';
-import { EssenceShopItem, scaledLevelWeight } from '../essence-shop-item';
+import { EssenceShopItem, scaledUpgradeTotal } from '../essence-shop-item';
 import { listEssenceShopItem } from '../list-essence-shop-item';
 import { ResourcesService } from './resources.service';
 import { UnlockUpgradeService } from './unlock-upgrade.service';
+import { UnlockUpgrade } from '../unlocks/unlock-upgrade';
 
 @Injectable({ providedIn: 'root' })
 export class EssenceShopStateService {
@@ -11,7 +12,12 @@ export class EssenceShopStateService {
   constructor(
     private resources: ResourcesService,
     @Optional() private unlockUpgrades?: UnlockUpgradeService
-  ) {}
+  ) {
+    this.unlockUpgrades?.register({
+      id: 'essence-shop',
+      activeUpgrades: () => this.activeUpgrades(),
+    });
+  }
 
   getItems(): EssenceShopItem[] {
     return this.items;
@@ -22,41 +28,24 @@ export class EssenceShopStateService {
   }
 
   getEssenceMultiplier(): number {
-    const essenceShopMultiplier = this.items.reduce(
-      (multiplier, item) => multiplier + this.secondaryEssenceBonus(item),
-      1
-    );
-    return essenceShopMultiplier
-      * (1 + (this.unlockUpgrades?.getBonus('monster', 'essence') ?? 0));
+    return 1 + this.bonus('monster', 'essence');
   }
 
   /** Essence ajoutée au butin, en plus du pourcentage. */
   getFlatEssence(): number {
-    return this.items.reduce((total, item) => {
-      if (item.secondaryEssenceMode !== 'flat') return total;
-      return total + (item.secondaryEssenceFlat ?? 0) * item.level;
-    }, 0);
+    return this.bonus('monster', 'essence-flat');
   }
 
   getSpawnRateMultiplier(): number {
-    return this.positiveMultiplier(
-      this.getMultiplier('spawnRate')
-      * (1 + (this.unlockUpgrades?.getBonus('monster', 'spawn-rate') ?? 0))
-    );
+    return this.positiveMultiplier(1 + this.bonus('monster', 'spawn-rate'));
   }
 
   getMonsterHpMultiplier(): number {
-    return this.positiveMultiplier(
-      this.getMultiplier('hp')
-      * (1 + (this.unlockUpgrades?.getBonus('monster', 'hp') ?? 0))
-    );
+    return this.positiveMultiplier(1 + this.bonus('monster', 'hp'));
   }
 
   getMonsterTimeMultiplier(): number {
-    return this.positiveMultiplier(
-      this.getMultiplier('time')
-      * (1 + (this.unlockUpgrades?.getBonus('monster', 'time') ?? 0))
-    );
+    return this.positiveMultiplier(1 + this.bonus('monster', 'time'));
   }
 
   getStats(): { spawnRate: number; essence: number; hp: number; time: number; flatEssence: number } {
@@ -79,11 +68,7 @@ export class EssenceShopStateService {
 
   /** Bonus d'un item d'essence sur un passif de familier. Le % grossit avec le niveau. */
   getPassiveUpgrade(upgradeId: string, type: string): number {
-    return this.items.reduce((total, item) => {
-      const upgrade = item.passiveUpgrade;
-      if (!upgrade || upgrade.upgradeId !== upgradeId || upgrade.type !== type || item.level <= 0) return total;
-      return total + upgrade.perLevel * scaledLevelWeight(item.level);
-    }, 0);
+    return this.scaledBonus(upgradeId, type);
   }
 
   canBuyItem(index: number): boolean {
@@ -134,22 +119,35 @@ export class EssenceShopStateService {
     return Math.max(1, Math.floor(item.basePrice * Math.pow(item.priceGrowth, item.level)));
   }
 
-  /** Un malus trop fort ne doit pas ramener les PV, le temps ou l'apparition à zéro. */
   private positiveMultiplier(value: number): number {
     return Number.isFinite(value) ? Math.max(0.05, value) : 1;
   }
 
-  private getMultiplier(type: EssenceShopItem['effectType']): number {
-    return this.items
-      .filter((item) => item.effectType === type)
-      .reduce((multiplier, item) => multiplier + (item.effectValue - 1) * item.level, 1);
+  /** Lit le total centralisé, ou le calcule localement si le service n'est pas branché. */
+  private bonus(unlockId: string, type: string): number {
+    if (this.unlockUpgrades) return this.unlockUpgrades.getBonus(unlockId, type);
+    return this.scaledBonus(unlockId, type);
   }
 
-  private secondaryEssenceBonus(item: EssenceShopItem): number {
-    if (item.secondaryEssenceMode === 'flat') return 0;
-    const perLevel = item.secondaryEssenceMultiplier != null
-      ? item.secondaryEssenceMultiplier - 1
-      : item.effectType === 'essence' ? item.effectValue - 1 : 0;
-    return perLevel * scaledLevelWeight(item.level);
+  private scaledBonus(unlockId: string, type: string): number {
+    return this.items.reduce((total, item) => total + this.itemBonus(item, unlockId, type), 0);
+  }
+
+  private itemBonus(item: EssenceShopItem, unlockId: string, type: string): number {
+    return item.unlockUpgrades.reduce((total, entry) => {
+      if (!entry.upgrade.matches(unlockId, type)) return total;
+      return total + scaledUpgradeTotal(entry, item.level);
+    }, 0);
+  }
+
+  private activeUpgrades(): UnlockUpgrade[] {
+    const upgrades: UnlockUpgrade[] = [];
+    this.items.forEach((item) => {
+      item.unlockUpgrades.forEach((entry) => {
+        const value = scaledUpgradeTotal(entry, item.level);
+        if (value !== 0) upgrades.push(entry.upgrade.withValue(value));
+      });
+    });
+    return upgrades;
   }
 }

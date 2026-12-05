@@ -24,7 +24,7 @@ import { LorePayload } from '../lore/lore-notification.service';
 import { EssenceShopStateService } from './essence-shop-state.service';
 import { HouseStateService } from './house-state.service';
 import { listMonster } from '../monsters/list-monster';
-import { Monster } from '../monsters/monster.model';
+import { FamiliarAction, Monster } from '../monsters/monster.model';
 import { isMonsterBiomeId, isMonsterZoneId, MonsterBiomeId, MonsterZoneId } from '../monsters/monster-biome.model';
 import { FamiliarStateService } from './familiar-state.service';
 import { FamiliarSaveData } from '../monsters/familiar.model';
@@ -326,6 +326,9 @@ export class GameStateService {
       this.resources.addResource('bait', 1);
     });
     this.vesselState.tick(workers, workersAvailable);
+    if (this.familiarState.consumeAutoEgg(this.simulatedNow)) {
+      this.familiarState.placeNextStockedEgg(this.getUnlockContext());
+    }
     return monsterDied;
   }
 
@@ -492,7 +495,7 @@ export class GameStateService {
         this.afkGoldPerSecond()
       ),
       resourceTrades: this.getResourceTradesView(),
-      lottery: this.lotteryState.getView(this.getUnlockContext(), this.monsterState.getSelectedBiome()),
+      lottery: this.lotteryView(),
       music: this.music.getView(Date.now(), this.getUnlockContext()),
       kitchen: this.kitchen.getView(this.getUnlockContext()),
       missionSlotsUnlocked: this.missionState.getUnlockedSlots(),
@@ -514,7 +517,8 @@ export class GameStateService {
         })),
         PRIME_MERCHANTS
           .filter((merchant) => !this.primeState.getPresentMerchantIds(this.primeNow()).includes(merchant.id))
-          .map((merchant) => ({ id: merchant.id, name: merchant.name }))
+          .map((merchant) => ({ id: merchant.id, name: merchant.name })),
+        this.lotteryView().luck
       ),
     };
   }
@@ -1156,31 +1160,76 @@ export class GameStateService {
     return unlocked;
   }
 
-  spawnFamiliarMonster(monsterId?: string): boolean {
-    if (!this.familiarState.ownsPassive('spawn-monster')) return false;
-    const choose = this.familiarState.canChoose('spawn-monster');
-    if (choose && !monsterId) return false;
-    const spawned = this.monsterState.spawnChosenMonster(
-      choose ? monsterId : undefined,
-      this.workerState.getWorkers(),
-      this.workerState.getWorkersAvailable(),
-      this.getShopMult
-    );
-    if (spawned) this.saveToLocalStorage();
-    return spawned;
+  useFamiliarAction(monsterId: string, actionId: string, choiceId?: string): boolean {
+    const action = this.familiarState.beginAction(monsterId, actionId, choiceId, Date.now());
+    if (!action) return false;
+    const worked = this.runFamiliarEffects(action, choiceId);
+    if (!worked) this.familiarState.clearCooldown(monsterId, actionId);
+    if (worked) this.saveToLocalStorage();
+    return worked;
   }
 
-  callFamiliarMerchant(merchantId?: string): boolean {
-    if (!this.familiarState.ownsPassive('call-merchant')) return false;
-    const choose = this.familiarState.canChoose('call-merchant');
-    if (choose && !merchantId) return false;
-    const spawned = this.primeState.forceSpawnTrader(
-      this.primeNow(),
-      this.houseState.getPrimeHouseBonuses(),
-      choose ? merchantId : undefined
+  toggleAutoEggs(): boolean {
+    const toggled = this.familiarState.toggleAutoEgg(Date.now());
+    if (toggled) this.saveToLocalStorage();
+    return toggled;
+  }
+
+  private lotteryView() {
+    return this.lotteryState.getView(this.getUnlockContext(), this.monsterState.getSelectedBiome());
+  }
+
+  private runFamiliarEffects(action: FamiliarAction, choiceId?: string): boolean {
+    let worked = false;
+    const rushCount = action.effects.find((effect) => effect.type === 'summon-vessels');
+    const rushDuration = action.effects.find((effect) => effect.type === 'vessel-duration');
+    if (rushCount) {
+      const rush = this.tunedFamiliarVessels(rushCount.value, rushDuration?.value ?? 0);
+      if (rush.count > 0) {
+        this.vesselState.summonVesselRush(rush.count, rush.duration);
+        worked = true;
+      }
+    }
+    action.effects.forEach((effect) => {
+      if (effect.type === 'force-spawn') {
+        worked = this.monsterState.spawnChosenMonster(
+          choiceId,
+          this.workerState.getWorkers(),
+          this.workerState.getWorkersAvailable(),
+          this.getShopMult
+        ) || worked;
+      }
+      if (effect.type === 'call-merchant') {
+        worked = this.primeState.forceSpawnTrader(
+          this.primeNow(),
+          this.houseState.getPrimeHouseBonuses(),
+          choiceId
+        ) || worked;
+      }
+      if (effect.type === 'spawn-vessel') {
+        const vessels = this.tunedFamiliarVessels(effect.value, 0);
+        if (vessels.count > 0) {
+          this.vesselState.spawnNow(vessels.count);
+          worked = true;
+        }
+      }
+    });
+    return worked;
+  }
+
+  /** Mêmes bonus de nombre et de durée que le sort Rafale stellaire, sur une base propre au familier. */
+  private tunedFamiliarVessels(baseCount: number, baseDuration: number): { count: number; duration: number } {
+    const house = this.houseState.getVesselRushBonuses();
+    const count = Math.floor(
+      baseCount
+      + this.shopState.getUnlockBonus('power:vessel-rush', 'effect')
+      + house.vesselCount
+      + this.shopState.getUnlockBonus('vessel-rush', 'count')
     );
-    if (spawned) this.saveToLocalStorage();
-    return spawned;
+    const duration = (baseDuration + this.shopState.getUnlockBonus('power:vessel-rush', 'buff-seconds'))
+      * this.shopState.getPowerDurationMultiplier('vessel-rush')
+      + house.durationSeconds;
+    return { count: Math.max(0, count), duration: Math.max(0, duration) };
   }
 
   activateLottery(): ResourceReward[] | null {

@@ -1,4 +1,5 @@
 import { requirePlannedCombatWins, requireAll, requireBought, requirePower, requireWorkerLevel, ShopItem } from "./shop-item";
+import { UnlockUpgrade } from "./unlocks/unlock-upgrade";
 import { ARCHITECT_WORKER_INDEX, PRIME_LEVEL_REQUIRED } from "./unlocks/prime-unlock";
 import { dishUpgradeId } from "./kitchen/dish.model";
 import { LIST_DISH } from "./kitchen/list-dish";
@@ -192,8 +193,7 @@ export const listShopItem: Array<ShopItem> = [
     bought: false,
     value: 1,
     unlockMethod: requireWorkerLevel(5, 1),
-    powerId: 'power',
-    powerManaFactor: 0.9,
+    unlockUpgrade: UnlockUpgrade.permanent('power:power', 'mana-cost', 0.1),
   },
   {
     id: 'shop-mana-max',
@@ -205,7 +205,7 @@ export const listShopItem: Array<ShopItem> = [
     bought: false,
     value: 1,
     unlockMethod: requireWorkerLevel(5, 5),
-    manaMaxBonus: 300,
+    unlockUpgrade: UnlockUpgrade.permanent('mana', 'max', 300),
   },
   {
     id: 'shop-mana-regen',
@@ -217,7 +217,7 @@ export const listShopItem: Array<ShopItem> = [
     bought: false,
     value: 1,
     unlockMethod: requireWorkerLevel(5, 10),
-    manaRegenBonus: 0.05,
+    unlockUpgrade: UnlockUpgrade.permanent('mana', 'regen', 0.05),
   },
   {
     id: 'shop-critical-chance',
@@ -229,7 +229,7 @@ export const listShopItem: Array<ShopItem> = [
     bought: false,
     value: 1,
     unlockMethod: requireWorkerLevel(2, 1),
-    unlockUpgrade: { unlockId: 'critical-hit', type: 'chance', value: 0.01 },
+    unlockUpgrade: UnlockUpgrade.permanent('critical-hit', 'chance', 0.01),
   },
   {
     id: 'shop-critical-chance-2',
@@ -241,7 +241,7 @@ export const listShopItem: Array<ShopItem> = [
     bought: false,
     value: 2,
     unlockMethod: requireAll(requireBought('shop-critical-chance'), requireWorkerLevel(2, 30)),
-    unlockUpgrade: { unlockId: 'critical-hit', type: 'chance', value: 0.02 },
+    unlockUpgrade: UnlockUpgrade.permanent('critical-hit', 'chance', 0.02),
   },{
     id: 'golden-hoe',
     name: 'Faux dorée',
@@ -337,7 +337,7 @@ export const listShopItem: Array<ShopItem> = [
     value: 2,
     appearImmediatelyOnUnlock: true,
     unlockMethod: requirePlannedCombatWins('planned-beach-08', 1),
-    unlockUpgrade: { unlockId: 'sun', type: 'speed', value: -0.25 },
+    unlockUpgrade: UnlockUpgrade.permanent('sun', 'speed', -0.25),
   },{
     id: 'Appat-1',
     name: 'Appat 1',
@@ -349,7 +349,7 @@ export const listShopItem: Array<ShopItem> = [
     value: 2,
     appearImmediatelyOnUnlock: true,
     unlockMethod: requirePlannedCombatWins('planned-mosh-hunt', 2),
-    unlockUpgrade: { unlockId: 'house:bait', type: 'interval-seconds', value: 10 },
+    unlockUpgrade: UnlockUpgrade.permanent('house:bait', 'interval-seconds', 10),
   },{
     id: 'Appat-2',
     name: 'Appat 2',
@@ -361,7 +361,7 @@ export const listShopItem: Array<ShopItem> = [
     value: 2,
     appearImmediatelyOnUnlock: true,
     unlockMethod: requirePlannedCombatWins('planned-super-mosh', 2),
-    unlockUpgrade: { unlockId: 'house:bait', type: 'interval-seconds', value: 10 },
+    unlockUpgrade: UnlockUpgrade.permanent('house:bait', 'interval-seconds', 10),
   },{
     id: 'Appat-3',
     name: 'Appat 3',
@@ -373,7 +373,7 @@ export const listShopItem: Array<ShopItem> = [
     value: 2,
     appearImmediatelyOnUnlock: true,
     unlockMethod: requirePlannedCombatWins('planned-forest-03', 2),
-    unlockUpgrade: { unlockId: 'house:bait', type: 'interval-seconds', value: 10 },
+    unlockUpgrade: UnlockUpgrade.permanent('house:bait', 'interval-seconds', 10),
   },{
     id: 'Appat-4',
     name: 'Appat 4',
@@ -385,7 +385,7 @@ export const listShopItem: Array<ShopItem> = [
     value: 2,
     appearImmediatelyOnUnlock: true,
     unlockMethod: requirePlannedCombatWins('planned-forest-04', 2),
-    unlockUpgrade: { unlockId: 'house:bait', type: 'interval-seconds', value: 10 },
+    unlockUpgrade: UnlockUpgrade.permanent('house:bait', 'interval-seconds', 10),
   },{
     id: 'Appat-5',
     name: 'Appat 5',
@@ -397,7 +397,7 @@ export const listShopItem: Array<ShopItem> = [
     value: 2,
     appearImmediatelyOnUnlock: true,
     unlockMethod: requirePlannedCombatWins('planned-forest-05', 2),
-    unlockUpgrade: { unlockId: 'house:bait', type: 'interval-seconds', value: 10 },
+    unlockUpgrade: UnlockUpgrade.permanent('house:bait', 'interval-seconds', 10),
   },{
     id: 'Appat-6',
     name: 'Appat 6',
@@ -409,7 +409,7 @@ export const listShopItem: Array<ShopItem> = [
     value: 2,
     appearImmediatelyOnUnlock: true,
     unlockMethod: requirePlannedCombatWins('planned-forest-06', 2),
-    unlockUpgrade: { unlockId: 'house:bait', type: 'interval-seconds', value: 10 },
+    unlockUpgrade: UnlockUpgrade.permanent('house:bait', 'interval-seconds', 10),
   },{
     id: 'Appat-7',
     name: 'Appat 7',
@@ -421,7 +421,7 @@ export const listShopItem: Array<ShopItem> = [
     value: 2,
     appearImmediatelyOnUnlock: true,
     unlockMethod: requirePlannedCombatWins('planned-forest-07', 2),
-    unlockUpgrade: { unlockId: 'house:bait', type: 'interval-seconds', value: 10 },
+    unlockUpgrade: UnlockUpgrade.permanent('house:bait', 'interval-seconds', 10),
   },{
     id: 'Appat-8',
     name: 'Appat 8',
@@ -433,7 +433,7 @@ export const listShopItem: Array<ShopItem> = [
     value: 2,
     appearImmediatelyOnUnlock: true,
     unlockMethod: requirePlannedCombatWins('planned-forest-08', 2),
-    unlockUpgrade: { unlockId: 'house:bait', type: 'interval-seconds', value: 10 },
+    unlockUpgrade: UnlockUpgrade.permanent('house:bait', 'interval-seconds', 10),
   },{
     id: 'Appat-9',
     name: 'Appat 9',
@@ -445,7 +445,7 @@ export const listShopItem: Array<ShopItem> = [
     value: 2,
     appearImmediatelyOnUnlock: true,
     unlockMethod: requirePlannedCombatWins('planned-forest-09', 2),
-    unlockUpgrade: { unlockId: 'house:bait', type: 'interval-seconds', value: 10 },
+    unlockUpgrade: UnlockUpgrade.permanent('house:bait', 'interval-seconds', 10),
   },{
     id: 'Appat-10',
     name: 'Appat 10',
@@ -457,7 +457,7 @@ export const listShopItem: Array<ShopItem> = [
     value: 2,
     appearImmediatelyOnUnlock: true,
     unlockMethod: requirePlannedCombatWins('planned-forest-10', 2),
-    unlockUpgrade: { unlockId: 'house:bait', type: 'interval-seconds', value: 10 },
+    unlockUpgrade: UnlockUpgrade.permanent('house:bait', 'interval-seconds', 10),
   },{
     id: 'hunter-beacon-upgrade1',
     name: 'Beacon de chasseur',
@@ -466,7 +466,7 @@ export const listShopItem: Array<ShopItem> = [
     price: 1e25,
     appearImmediatelyOnUnlock: true,
     unlockMethod: requireWorkerLevel(8,60),
-    unlockUpgrade: { unlockId: dishUpgradeId('ration-de-chasseur'), type: 'vesselSpawnRateMultiplier', value: 0.3 },
+    unlockUpgrade: UnlockUpgrade.permanent(dishUpgradeId('ration-de-chasseur'), 'vesselSpawnRateMultiplier', 0.3),
   },{
     id: 'hunter-beacon-upgrade2',
     name: 'Beacon de chasseur',
@@ -475,7 +475,7 @@ export const listShopItem: Array<ShopItem> = [
     price: 1e28,
     appearImmediatelyOnUnlock: true,
     unlockMethod: requireAll(requireBought('hunter-beacon-upgrade1'), requireWorkerLevel(8,60)),
-    unlockUpgrade: { unlockId: dishUpgradeId('ration-de-chasseur'), type: 'vesselSpawnRateMultiplier', value: 0.3 },
+    unlockUpgrade: UnlockUpgrade.permanent(dishUpgradeId('ration-de-chasseur'), 'vesselSpawnRateMultiplier', 0.3),
   },{
     id: 'hunter-beacon-upgrade3',
     name: 'Beacon de chasseur',
@@ -484,7 +484,7 @@ export const listShopItem: Array<ShopItem> = [
     price: 1e28,
     appearImmediatelyOnUnlock: true,
     unlockMethod: requireAll(requireBought('hunter-beacon-upgrade1'), requireWorkerLevel(8,60)),
-    unlockUpgrade: { unlockId: dishUpgradeId('ration-de-chasseur'), type: 'duration', value: 10 },
+    unlockUpgrade: UnlockUpgrade.permanent(dishUpgradeId('ration-de-chasseur'), 'duration', 10),
   },{
     id: 'hunter-beacon-upgrade4',
     name: 'Beacon de chasseur',
@@ -493,7 +493,7 @@ export const listShopItem: Array<ShopItem> = [
     price: 1e28,
     appearImmediatelyOnUnlock: true,
     unlockMethod: requireAll(requireBought('hunter-beacon-upgrade2'), requireWorkerLevel(8,65)),
-    unlockUpgrade: { unlockId: dishUpgradeId('ration-de-chasseur'), type: 'vesselSpawnRateMultiplier', value: 0.3 },
+    unlockUpgrade: UnlockUpgrade.permanent(dishUpgradeId('ration-de-chasseur'), 'vesselSpawnRateMultiplier', 0.3),
   },
   {
     id: 'prime-respect-flat',
@@ -503,7 +503,7 @@ export const listShopItem: Array<ShopItem> = [
     price: 1e32,
     appearImmediatelyOnUnlock: true,
     unlockMethod: requireWorkerLevel(ARCHITECT_WORKER_INDEX, PRIME_LEVEL_REQUIRED),
-    unlockUpgrade: { unlockId: 'prime', type: 'respect-flat', value: 4 },
+    unlockUpgrade: UnlockUpgrade.permanent('prime', 'respect-flat', 4),
   },
   {
     id: 'prime-respect-percent',
@@ -513,7 +513,7 @@ export const listShopItem: Array<ShopItem> = [
     price: 5e30,
     appearImmediatelyOnUnlock: true,
     unlockMethod: requireWorkerLevel(ARCHITECT_WORKER_INDEX, PRIME_LEVEL_REQUIRED),
-    unlockUpgrade: { unlockId: 'prime', type: 'respect-percent', value: 0.25 },
+    unlockUpgrade: UnlockUpgrade.permanent('prime', 'respect-percent', 0.25),
   },
   {
     id: 'prime-time',
@@ -523,7 +523,7 @@ export const listShopItem: Array<ShopItem> = [
     price: 2e27,
     appearImmediatelyOnUnlock: true,
     unlockMethod: requireWorkerLevel(ARCHITECT_WORKER_INDEX, PRIME_LEVEL_REQUIRED),
-    unlockUpgrade: { unlockId: 'prime', type: 'time', value: 10 },
+    unlockUpgrade: UnlockUpgrade.permanent('prime', 'time', 10),
   },{
     id: 'prime-discount',
     name: 'Poignée de main',
@@ -532,7 +532,7 @@ export const listShopItem: Array<ShopItem> = [
     price: 3e31,
     appearImmediatelyOnUnlock: true,
     unlockMethod: requireWorkerLevel(ARCHITECT_WORKER_INDEX, PRIME_LEVEL_REQUIRED),
-    unlockUpgrade: { unlockId: 'prime', type: 'discount', value: 0.1 },
+    unlockUpgrade: UnlockUpgrade.permanent('prime', 'discount', 0.1),
   },{
     id: 'dish-queue-grillee-1',
     name: 'Queue de billard',
@@ -541,7 +541,7 @@ export const listShopItem: Array<ShopItem> = [
     price: 3.3e34,
     appearImmediatelyOnUnlock: true,
     unlockMethod: requireWorkerLevel(FARMER_WORKER_INDEX, 450),
-    unlockUpgrade: { unlockId: 'dish:queue-grillee', type: 'resourceDropMultiplier', value: 0.1 },
+    unlockUpgrade: UnlockUpgrade.permanent('dish:queue-grillee', 'resourceDropMultiplier', 0.1),
   },{
     id: 'dish-queue-grillee-2',
     name: 'Queue de poisson',
@@ -550,7 +550,7 @@ export const listShopItem: Array<ShopItem> = [
     price: 3.3e35,
     appearImmediatelyOnUnlock: true,
     unlockMethod: requireAll(requireBought('dish-queue-grillee-1'), requireWorkerLevel(FARMER_WORKER_INDEX, 455)),
-    unlockUpgrade: { unlockId: 'dish:queue-grillee', type: 'resourceDropMultiplier', value: 0.1 },
+    unlockUpgrade: UnlockUpgrade.permanent('dish:queue-grillee', 'resourceDropMultiplier', 0.1),
   },{
     id: 'dish-queue-grillee-3',
     name: 'Queue de boeuf',
@@ -559,7 +559,7 @@ export const listShopItem: Array<ShopItem> = [
     price: 3.3e36,
     appearImmediatelyOnUnlock: true,
     unlockMethod: requireAll(requireBought('dish-queue-grillee-2'), requireWorkerLevel(FARMER_WORKER_INDEX, 460)),
-    unlockUpgrade: { unlockId: 'dish:queue-grillee', type: 'resourceDropMultiplier', value: 0.1 },
+    unlockUpgrade: UnlockUpgrade.permanent('dish:queue-grillee', 'resourceDropMultiplier', 0.1),
   },{
     id: 'dish-queue-grillee-4',
     name: 'Boule de billard',
@@ -568,7 +568,7 @@ export const listShopItem: Array<ShopItem> = [
     price: 3.3e39,
     appearImmediatelyOnUnlock: true,
     unlockMethod: requireAll(requireBought('dish-queue-grillee-3'), requireWorkerLevel(FARMER_WORKER_INDEX, 490)),
-    unlockUpgrade: { unlockId: 'dish:queue-grillee', type: 'resourceDropMultiplier', value: 0.4 },
+    unlockUpgrade: UnlockUpgrade.permanent('dish:queue-grillee', 'resourceDropMultiplier', 0.4),
   },
   
   {
@@ -579,7 +579,7 @@ export const listShopItem: Array<ShopItem> = [
     price: 3.3e34,
     appearImmediatelyOnUnlock: true,
     unlockMethod: requireWorkerLevel(2, 400),
-    unlockUpgrade: { unlockId: 'dish:ragout-de-mosh', type: 'monsterSpawnRateMultiplier', value: 0.1 },
+    unlockUpgrade: UnlockUpgrade.permanent('dish:ragout-de-mosh', 'monsterSpawnRateMultiplier', 0.1),
   },{
     id: 'dish-ragout-de-mosh-2',
     name: 'Bouteille de lait frais de qualité',
@@ -588,7 +588,7 @@ export const listShopItem: Array<ShopItem> = [
     price: 3.3e35,
     appearImmediatelyOnUnlock: true,
     unlockMethod: requireAll(requireBought('dish-queue-grillee-1'), requireWorkerLevel(2, 425)),
-    unlockUpgrade: { unlockId: 'dish:ragout-de-mosh', type: 'monsterSpawnRateMultiplier', value: 0.2 },
+    unlockUpgrade: UnlockUpgrade.permanent('dish:ragout-de-mosh', 'monsterSpawnRateMultiplier', 0.2),
   },{
     id: 'dish-ragout-de-mosh-3',
     name: 'Boisseau de blé de qualité',
@@ -597,7 +597,7 @@ export const listShopItem: Array<ShopItem> = [
     price: 3.3e36,
     appearImmediatelyOnUnlock: true,
     unlockMethod: requireAll(requireBought('dish-queue-grillee-2'), requireWorkerLevel(2, 450)),
-    unlockUpgrade: { unlockId: 'dish:ragout-de-mosh', type: 'monsterSpawnRateMultiplier', value: 0.3 },
+    unlockUpgrade: UnlockUpgrade.permanent('dish:ragout-de-mosh', 'monsterSpawnRateMultiplier', 0.3),
   },{
     id: 'dish-ragout-de-mosh-4',
     name: 'Motte de beurre de qualité',
@@ -606,7 +606,7 @@ export const listShopItem: Array<ShopItem> = [
     price: 3.3e39,
     appearImmediatelyOnUnlock: true,
     unlockMethod: requireAll(requireBought('dish-queue-grillee-3'), requireWorkerLevel(2, 475)),
-    unlockUpgrade: { unlockId: 'dish:ragout-de-mosh', type: 'monsterSpawnRateMultiplier', value: 0.4 },
+    unlockUpgrade: UnlockUpgrade.permanent('dish:ragout-de-mosh', 'monsterSpawnRateMultiplier', 0.4),
   },
 
   
@@ -614,56 +614,7 @@ export const listShopItem: Array<ShopItem> = [
 
 
 /*
-UnlockUpgrade disponibles (appliques quand l'item est achete) :
-- house:bait / interval-seconds : reduction du délai entre deux appâts (seconds).
-- house:bait / amount : nombre d'appâts produits a chaque cycle (1 avec 1).
-- house:vessel-rush / count : vaisseaux supplementaires pour la Rafale stellaire.
-- house:vessel-rush / duration : secondes supplementaires pour la Rafale stellaire.
-- house:vessel-reward / reward : multiplicateur des récompenses des vaisseaux (0.1 = +10 %).
-- house:vessel-reward / spawn-interval : reduction additive du facteur d'intervalle des vaisseaux (0.1 = -10 %).
-- house:solar-balance / afk-to-click : bonus des dégâts AFK transferes au clic.
-- house:solar-balance / click-to-afk : bonus des dégâts de clic transferes en AFK.
-- house:solar-blue / click-reward : bonus des récompenses en phase bleue.
-- house:solar-blue / auto-damage : bonus des dégâts AFK en phase bleue.
-- house:solar-blue / mana-per-click : mana gagne par clic en phase bleue.
-- house:solar-blue / critical-chance : chance critique ajoutee en phase bleue.
-- house:solar-blue / critical-damage : multiplicateur des dégâts critiques en phase bleue.
-- house:solar-yellow / spawn-rate : bonus du taux d'apparition des monstres en phase jaune.
-- house:solar-yellow / streak-click : bonus de progression du streak en phase jaune.
-- house:critical / chance : bonus de chance critique ajoute par la maison du Mineur.
-- monster / spawn-rate : bonus du taux d'apparition des monstres.
-- monster / essence : bonus des gains d'essence des monstres.
-- monster / hp : multiplicateur des PV des monstres.
-- monster / time : multiplicateur du temps disponible contre les monstres.
-- monster / drops : bonus multiplicatif des drops de monstres.
-- monster / gold : bonus multiplicatif des récompenses en clics des monstres.
-- prime / respect-flat : respect entier ajouté au gain d'une prime (4 avec 4).
-- prime / respect-percent : pourcentage ajouté au gain d'une prime (0.25 = +25 %).
-- prime / time : secondes ajoutées au temps pour tuer la cible d'une prime (10 avec 10).
-- prime / discount : réduction du prix en or des marchands itinérants (0.1 = -10 %).
-- sun / chance : chance critique ajoutee (0.01 = +1 point de pourcentage).
-- sun / damage : multiplicateur de degats du clic Soleil (+10 % avec 0.1).
-- sun / size : taille du Soleil (+10 % avec 0.1).
-- sun / speed : vitesse de rotation du Soleil (+10 % avec 0.1).
-- critical-hit / chance : chance critique ajoutee (0.01 = +1 point de pourcentage).
-- critical-hit / damage : degats critiques (+10 % avec 0.1).
-- vessel / speed : vitesse de deplacement des vaisseaux (+10 % avec 0.1).
-- vessel-rush / count : nombre de vaisseaux ajoutes a Rafale stellaire (+2 avec 2).
-- streak / damage : multiplicateur de degats du streak (+10 % avec 0.1).
-- streak / clicks : reduction du nombre de clics requis pour remplir le streak (10 % avec 0.1).
-- streak / decay : ralentissement de la baisse de la barre streak (10 % avec 0.1).
-- power:<id> / mana-cost : reduction du cout de mana du sort (10 % avec 0.1).
-- power:<id> / cooldown : reduction du cooldown du sort en secondes (10 avec 10).
-- power:<id> / duration : augmentation de la duree des effets temporises (10 % avec 0.1).
-- power:<id> / strength : augmentation de la puissance (10 % avec 0.1; degats et weakness).
-  IDs de sorts : power, weakness, spawn-mob, monster-time, vessel-rush.
-- dish:<id> / duration : secondes ajoutees a la duree du plat tant qu'il est actif (+10 s avec 10).
-- dish:<id> / <propriete> : bonus d'une seule propriete, ajoute seulement pendant que ce plat est actif.
-  Exemple : { unlockId: 'dish:ration-de-chasseur', type: 'vesselSpawnRateMultiplier', value: 0.3 }.
-  Proprietes : monsterSpawnRateMultiplier, vesselSpawnRateMultiplier, damageMultiplier,
-  criticalChanceBonus, criticalDamageBonus, luck, essenceDropMultiplier,
-  resourceDropMultiplier, ticketRewardMultiplier, adventureCooldownFactor.
-  0.3 sur un taux = +30 %. damageMultiplier s'ajoute au multiplicateur du plat.
-  adventureCooldownFactor se retranche (0.25 = -25 %). luck s'ajoute a la chance de la loterie.
+Récap de tous les UnlockUpgrade : src/app/models/unlocks/unlock-upgrade.ts
+Un achat du shop publie son bonus en permanent.
 */
 

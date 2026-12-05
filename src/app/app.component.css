@@ -2346,7 +2346,11 @@
   line-height: 1.5;
 }
 
-.mobile-shell {
+.mobile-header {
+  display: none;
+}
+
+.desktop-section-rail .rail-game {
   display: none;
 }
 
@@ -2376,18 +2380,6 @@
     background: #101010;
   }
 
-  .app-layout {
-    display: none;
-  }
-
-  .mobile-shell {
-    display: flex;
-    flex: 1;
-    min-height: 0;
-    flex-direction: column;
-    color: #f1f1f1;
-  }
-
   .mobile-header {
     height: 52px;
     flex-shrink: 0;
@@ -2397,18 +2389,24 @@
     padding: 0 16px;
     background: #181818;
     border-bottom: 1px solid #3a3a3a;
+    color: #f1f1f1;
+    z-index: 50;
   }
 
   .mobile-header__brand {
+    min-width: 0;
+    overflow: hidden;
     font-size: 1.05rem;
     font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .mobile-header__menu-button {
     width: 42px;
     height: 38px;
+    flex-shrink: 0;
     padding: 8px;
     display: flex;
     flex-direction: column;
@@ -2426,433 +2424,154 @@
     background: #f1f1f1;
   }
 
-  .mobile-menu {
-    position: absolute;
-    top: 52px;
-    right: 10px;
-    z-index: 20;
-    min-width: 170px;
-    padding: 6px;
-    background: #1d1d1d;
-    border: 1px solid #555;
-    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.55);
-  }
-
-  .mobile-menu button {
-    width: 100%;
-    padding: 12px 14px;
-    border: 0;
-    background: transparent;
-    color: #f1f1f1;
-    text-align: left;
-    font-size: 0.95rem;
-  }
-
-  .mobile-menu button:hover,
-  .mobile-menu__item--active {
-    background: #343434 !important;
-  }
-
-  .mobile-content {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-  }
-
-  .mobile-screen {
-    min-height: 100%;
-    box-sizing: border-box;
-    padding: 8px 8px 0px;
-  }
-
-  .mobile-screen--game {
+  .app-layout {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    min-height: 100%;
-  }
-
-  .mobile-screen__title {
-    margin: 0 0 16px;
-    font-size: 1.35rem;
-  }
-
-  .mobile-game-status {
-    width: 100%;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 8px;
-    color: #f1f1f1;
-    font-size: 0.85rem;
-  }
-
-  .mobile-game-status__damage {
-    color: #8df2a8;
-    font-size: 0.75rem;
-  }
-
-  .mobile-game-status__essence {
-    color: #d8b65a;
-  }
-
-  .mobile-monster-title {
-    box-sizing: border-box;
-    width: 100%;
-    padding: 0.65rem 0.8rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-    border: 1px solid rgba(232, 197, 71, 0.36);
-    border-radius: 10px;
-    background: rgba(15, 17, 22, 0.88);
-    color: #d3d5db;
-    font-size: 0.78rem;
-    animation: monster-hud-arrive 0.25s ease-out both;
-  }
-
-  .mobile-monster-title--boss {
-    border-color: color-mix(in srgb, var(--feature-mobs, #c44536) 80%, transparent);
-    box-shadow: 0 0 18px color-mix(in srgb, var(--feature-mobs, #c44536) 80%, transparent);
-  }
-
-  .mobile-monster-title__heading,
-  .mobile-monster-title__details {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-
-  .mobile-monster-title__name {
-    min-width: 0;
-    flex: 1;
-    overflow: hidden;
-    color: #f1f1f1;
-    font-size: 0.9rem;
-    font-weight: 700;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .mobile-monster-title--boss .monster-title__boss {
-    color: #fff;
-    background: linear-gradient(135deg, color-mix(in srgb, var(--feature-mobs, #c44536) 80%, transparent), var(--feature-mobs, #c44536));
-  }
-
-  .mobile-monster-title__details strong {
-    color: #e8c547;
-    font-size: 0.8rem;
-  }
-
-  .mobile-monster-title__details strong.monster-title__hp--click {
-    color: #6ac8ff;
-  }
-
-  .mobile-monster-title__details strong.monster-title__hp--afk {
-    color: #8fe39a;
-  }
-
-  .mobile-monster-title__details strong.monster-title__hp--pet {
-    color: #d29aff;
-  }
-
-  .mobile-monster-title__hp-track {
-    height: 5px;
-    overflow: hidden;
-    border-radius: 999px;
-    background: #31282a;
-  }
-
-  .mobile-monster-title__hp-track--split {
-    display: flex;
-  }
-
-  .mobile-monster-title__hp-track > div {
-    height: 100%;
-    border-radius: inherit;
-    background: linear-gradient(90deg, #c44, #e66);
-    transition: width 0.12s ease-out;
-  }
-
-  .mobile-monster-title__hp-track--split > div {
-    flex: none;
-    border-radius: 0;
-  }
-
-  .mobile-monster-title__hp-track--split > .monster-title__hp-fill--click {
-    background: #6ac8ff;
-  }
-
-  .mobile-monster-title__hp-track--split > .monster-title__hp-fill--afk {
-    background: #8fe39a;
-  }
-
-  .mobile-monster-title__hp-track--split > .monster-title__hp-fill--pet {
-    background: #d29aff;
-  }
-
-  .mobile-center-zone {
-    flex-shrink: 0;
-    width: min(78vw, 270px);
-    height: min(78vw, 270px);
-  }
-
-  .mobile-center-zone #click-area,
-  .mobile-center-zone .monster-area {
-    width: min(62vw, 220px);
-    height: min(62vw, 220px);
-    min-width: 0;
+    position: relative;
     min-height: 0;
   }
 
-  .mobile-center-zone .monster-area {
-    border: 0;
-    border-radius: 0;
-    background: transparent;
+  .column-left,
+  .column-center {
+    display: none !important;
   }
 
-  .mobile-center-zone .monster-area__img {
-    object-fit: contain;
-    filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.65));
-    animation: monster-arrive 0.35s ease-out both;
+  .app-layout--game .column-center {
+    display: flex !important;
+    flex: 1 1 auto;
+    min-height: 0;
   }
 
-  .mobile-center-zone .monster-area--boss .monster-area__img {
-    animation: boss-arrive 0.65s cubic-bezier(0.18, 0.75, 0.25, 1) both;
-    filter: drop-shadow(0 0 18px rgba(232, 85, 85, 0.55)) drop-shadow(0 10px 24px rgba(0, 0, 0, 0.65));
+  .app-layout:not(.app-layout--game) .column-left {
+    display: block !important;
+    flex: 1 1 auto;
+    min-height: 0;
+    border-right: 0;
   }
 
-  .mobile-center-zone .monster-area__hp-track,
-  .mobile-center-zone .monster-area__timer {
+  .desktop-section-rail {
     display: none;
   }
 
-  .mobile-sun-lane {
-    position: relative;
-    flex-shrink: 0;
-    width: 100%;
-    height: 48px;
-    overflow: hidden;
-  }
-
-  .mobile-mana {
-    width: 100%;
-    margin: 0;
-  }
-
-  .mobile-powers-dock {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    gap: 0;
-  }
-
-  .mobile-power-list,
-  .mobile-items-list,
-  .mobile-workers-list {
-    width: 100%;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: stretch;
-    gap: 12px;
-  }
-
-  .mobile-power-list {
-    flex-wrap: nowrap;
-    justify-content: flex-start;
-    overflow-x: auto;
-    margin: 0;
-    padding-bottom: 2px;
-  }
-
-  .mobile-power-list app-power-area {
-    flex: 0 0 auto;
-  }
-
-  .mobile-items-list,
-  .mobile-workers-list {
-    flex-direction: column;
-  }
-
-  .worker-section-tabs {
-    margin: -4px 0 14px;
-    gap: 6px;
-    overflow-x: auto;
-  }
-
-  .worker-section-tabs button {
-    flex: 0 0 auto;
-    padding: 9px 12px;
-    border: 1px solid #4a4a4a;
-    background: #1d1d1d;
-    color: #aaa;
-    font-size: 0.8rem;
-  }
-
-  .worker-section-tabs__item--active {
-    border-color: #e8c547 !important;
-    color: #fff3b0 !important;
-    background: #3b321b !important;
-  }
-
-  .essence-shop-panel {
-    margin-bottom: 14px;
-  }
-
-  .planned-combat-panel {
-    margin-bottom: 14px;
-  }
-
-  .mobile-settings-stats {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-    margin-bottom: 20px;
-  }
-
-  .mobile-settings-stats div {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    padding: 10px 8px;
-    background: #1d1d1d;
-    border: 1px solid #3e3e3e;
-  }
-
-  .mobile-settings-stats span {
-    color: #aaa;
-    font-size: 0.65rem;
-    text-transform: uppercase;
-  }
-
-  .mobile-settings-stats strong {
-    font-size: 0.8rem;
-  }
-
-  .mobile-save-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    margin-bottom: 22px;
-  }
-
-  .mobile-save-actions button,
-  .mobile-save-actions label {
-    box-sizing: border-box;
-    width: 100%;
-    padding: 11px 12px;
-    border: 1px solid #555;
-    background: #252525;
-    color: #f1f1f1;
-    text-align: center;
-    font-size: 0.85rem;
-    cursor: pointer;
-  }
-
-  .mobile-save-actions input {
-    display: block;
-    width: 100%;
-    margin-top: 7px;
-    font-size: 0.75rem;
-  }
-
-  .mobile-section-title {
-    margin: 0 0 10px;
-    font-size: 1rem;
-  }
-
-  .mobile-lore-list {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-  }
-
-  .mobile-lore-list button {
-    padding: 10px;
-    border: 1px solid #3e3e3e;
-    background: #1d1d1d;
-    color: #f1f1f1;
-    text-align: left;
-  }
-
-  .mobile-lore-list__item--active {
-    background: #f1f1f1 !important;
-    color: #111 !important;
-  }
-
-  .mobile-lore-detail {
-    margin-top: 14px;
-    padding-top: 14px;
-    border-top: 1px solid #3e3e3e;
-  }
-
-  .mobile-lore-detail h3 {
-    margin: 0 0 8px;
-    font-size: 1rem;
-  }
-
-  .mobile-lore-detail p {
-    margin: 0;
-    white-space: pre-line;
-    line-height: 1.45;
-    font-size: 0.85rem;
-  }
-
-  .mobile-lore-detail img {
-    display: block;
-    max-width: 100%;
-    max-height: 180px;
-    margin: 14px auto 0;
-  }
-
-  .mobile-tab-bar {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    flex-shrink: 0;
-    min-height: 60px;
-    background: #181818;
-    border-top: 1px solid #3a3a3a;
-  }
-
-  .mobile-tab-bar--missions {
-    grid-template-columns: repeat(5, 1fr);
-  }
-
-  .mobile-tab-bar button {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    border: 0;
-    background: transparent;
-    color: #999;
-    font-size: 0.68rem;
-    cursor: pointer;
-  }
-
-  .mobile-tab-bar__notification {
+  .app-layout--menu .desktop-section-rail {
     position: absolute;
-    top: 7px;
-    right: calc(50% - 18px);
-    width: 8px;
-    height: 8px;
-    border: 2px solid #181818;
-    border-radius: 50%;
-    background: #f04444;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    width: auto;
+    overflow-y: auto;
+    padding: 8px;
+    gap: 4px;
+    border-right: 0;
+    background: #11151a;
   }
 
-  .mobile-tab-bar button span {
-    font-size: 1.05rem;
+  .desktop-section-rail .rail-game {
+    display: flex;
   }
 
-  .mobile-tab-bar__item--active {
-    color: #ffffff !important;
-    background: #292929 !important;
+  .desktop-section-rail button {
+    width: 100%;
+    height: auto;
+    min-height: 48px;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 10px 14px;
+  }
+
+  .desktop-section-rail button svg {
+    width: 22px;
+    height: 22px;
+    flex: 0 0 auto;
+  }
+
+  .desktop-section-rail button span {
+    position: static;
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    width: auto;
+    max-width: none;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    font-size: 1rem;
+    pointer-events: none;
+  }
+
+  .desktop-section-rail__notification {
+    top: 14px;
+    right: 14px;
+  }
+
+  .column-center__main--game-ui .column-center__hud {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.4rem;
+    padding: 0.5rem 0.6rem 0;
+  }
+
+  .column-center__main--game-ui .score-area {
+    align-items: flex-start;
+    justify-self: start;
+  }
+
+  .column-center__main--game-ui .monster-title {
+    width: 100%;
+    padding: 0.55rem 0.7rem;
+  }
+
+  .column-center__main--game-ui .monster-title__details {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 0.35rem 0.55rem;
+  }
+
+  .desktop-power-dock {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    max-height: 78px;
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .desktop-power-dock__mana {
+    width: auto;
+    flex: 0 0 auto;
+    min-width: 4.6rem;
+    font-size: 0.7rem;
+  }
+
+  .desktop-power-dock__list {
+    flex-direction: row;
+    flex: 1 1 auto;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .column-center ::ng-deep .sun-area-wrapper {
+    --orbit-distance: min(104px, 30vw) !important;
+  }
+
+  .streak-bar {
+    gap: 0.35rem;
+    padding: 0.3rem 0.55rem;
+  }
+
+  .monster-gauge__darkness-circle {
+    width: 28px;
+    height: 28px;
+  }
+
+  .music-hud__beat {
+    width: 12px;
+    height: 12px;
   }
 }
 

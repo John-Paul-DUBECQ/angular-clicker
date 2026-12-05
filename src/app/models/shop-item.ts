@@ -1,5 +1,6 @@
 import type { WorkerUnlock } from './unlocks/worker-unlock.model';
 import { UnlockContext, UnlockMethod } from './unlocks/unlock-method';
+import { UnlockUpgrade } from './unlocks/unlock-upgrade';
 
 /**
  * Contexte passé aux conditions d'apparition des items du shop.
@@ -39,15 +40,11 @@ export interface ShopItem {
   unlockMethod?: UnlockMethod;
   /** Affiche l'item immédiatement dès que sa condition de déblocage est remplie. */
   appearImmediatelyOnUnlock?: boolean;
-  /** Amélioration de pouvoir : réduit le coût en mana (ex: 0.9 = -10%). Un seul type d'effet power pour l'instant. */
-  powerId?: string;
-  powerManaFactor?: number;
-  /** Bonus mana max (s'ajoute à la base + bonus Magicien). */
-  manaMaxBonus?: number;
-  /** Bonus régénération mana en mana/s (s'ajoute à la base + bonus Magicien). */
-  manaRegenBonus?: number;
-  /** Bonus global réutilisable par les sorts, maisons, monstres et fonctionnalités futures. */
-  unlockUpgrade?: { unlockId: string; type: string; value: number };
+  /**
+   * Bonus appliqué tant que l'item est acheté.
+   * Pour un achat du shop, la durée est `permanent`.
+   */
+  unlockUpgrade?: UnlockUpgrade;
 }
 
 /** Règle de base : l'item est visible à partir de la moitié du prix. */

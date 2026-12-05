@@ -5,6 +5,7 @@ import { ShopItem } from '../shop-item';
 import { pickPrimeMonster, formatRespectGain, PRIME_DELAY_MS, PRIME_HP_PER_SECOND_MAX, PRIME_MAX_OFFERS, PRIME_SPAWN_MIN_MS, PRIME_SPAWN_MAX_MS, PRIME_LISTING_MIN_MS, PRIME_LISTING_MAX_MS } from './prime.model';
 import { Monster } from '../monsters/monster.model';
 import { UnlockContext } from '../unlocks/unlock-method';
+import { UnlockUpgrade } from '../unlocks/unlock-upgrade';
 
 describe('PrimeStateService', () => {
   const context: UnlockContext = {
@@ -299,6 +300,6 @@ function bought(type: string, value: number): ShopItem {
     description: type,
     price: 1,
     bought: true,
-    unlockUpgrade: { unlockId: 'prime', type, value },
+    unlockUpgrade: UnlockUpgrade.permanent('prime', type, value),
   };
 }

@@ -1,14 +1,15 @@
 import { ResourceCost } from '../resource';
 import { UnlockMethod } from '../unlocks/unlock-method';
-import { FamiliarPassiveUpgradeType } from '../monsters/monster.model';
+import { UnlockUpgrade } from '../unlocks/unlock-upgrade';
 
 /**
- * Effets de plat. Pour en ajouter un :
- * 1. étendre `DishEffectKind` ;
+ * Effets de plat. Un plat déclare des `UnlockUpgrade.temporary`.
+ * Pour une nouvelle propriété :
+ * 1. étendre `DishEffectKind` et `KitchenModifiers` ;
  * 2. l'appliquer dans `applyDishEffect` ;
- * 3. le décrire dans `describeDishEffect` ;
- * 4. brancher le modificateur correspondant là où le jeu le consomme.
- * Un plat verrouillé par une fonctionnalité future se contente d'un `unlockMethod`.
+ * 3. la décrire dans `describeDishEffect` ;
+ * 4. brancher le modificateur là où le jeu le consomme.
+ * Le couple `dish:<id>` / propriété est dans le récap de `unlock-upgrade.ts`.
  */
 export type DishEffectKind =
   | 'monster-spawn-rate'
@@ -23,28 +24,20 @@ export type DishEffectKind =
   | 'adventure-cooldown'
   | 'familiar-upgrade';
 
-export interface DishEffect {
-  kind: DishEffectKind;
-  /** Valeur de base, avant les bonus de shop et de maison. */
-  baseValue: number;
-  /** Passif de familier visé quand kind vaut familiar-upgrade. */
-  upgradeId?: string;
-  upgradeType?: FamiliarPassiveUpgradeType;
-}
-
 export interface DishDefinition {
   id: string;
   name: string;
   description: string;
   ingredients: ResourceCost[];
-  effects: DishEffect[];
+  /** Effets temporaires, publiés seulement pendant que le plat est actif. */
+  effects: UnlockUpgrade[];
   baseDurationSeconds: number;
   tags?: string[];
   unlockMethod?: UnlockMethod;
   imageUrl?: string;
 }
 
-/** Bonus de shop lié à un plat : `unlockUpgrade.unlockId = dishUpgradeId(dishId)`. */
+/** Bonus lié à un plat : `unlockId = dishUpgradeId(dishId)`. */
 export function dishUpgradeId(dishId: string): string {
   return `dish:${dishId}`;
 }
@@ -78,6 +71,13 @@ const MODIFIER_EFFECT_KIND: Record<keyof KitchenModifiers, DishEffectKind> = {
 
 export function isKitchenModifierType(type: string): type is keyof KitchenModifiers {
   return Object.prototype.hasOwnProperty.call(MODIFIER_EFFECT_KIND, type);
+}
+
+export function describeDishUpgrade(upgrade: UnlockUpgrade, value = upgrade.value): string {
+  if (isKitchenModifierType(upgrade.type)) {
+    return describeDishEffect(MODIFIER_EFFECT_KIND[upgrade.type], value);
+  }
+  return describeDishEffect('familiar-upgrade', value);
 }
 
 export interface KitchenModifiers {

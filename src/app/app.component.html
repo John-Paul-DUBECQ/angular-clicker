@@ -1,35 +1,5 @@
 <div class="app-wrapper">
   <ng-template #workerSectionMenu>
-    @if (game.essenceShopUnlocked || game.explorerUnlocked) {
-      <nav class="worker-section-tabs" aria-label="Sections du jeu">
-        <button
-          type="button"
-          [class.worker-section-tabs__item--active]="workerView === 'workers'"
-          (click)="setWorkerView('workers')">
-          Personnages
-        </button>
-        @if (game.essenceShopUnlocked) {
-          <button
-            type="button"
-            [class.worker-section-tabs__item--active]="workerView === 'essenceShop'"
-            (click)="setWorkerView('essenceShop')">
-            Shop d’essences
-            @if (hasNewEssenceShop) {
-              <i class="worker-section-tabs__notification" aria-hidden="true"></i>
-            }
-          </button>
-        }
-        @if (game.explorerUnlocked) {
-          <button
-            type="button"
-            [class.worker-section-tabs__item--active]="workerView === 'quests'"
-            (click)="setWorkerView('quests')">
-            Aventures
-          </button>
-        }
-      </nav>
-    }
-
     @if (game.essenceShopUnlocked && workerView === 'essenceShop') {
       <section class="essence-shop-panel">
         <div class="essence-shop-panel__header">
@@ -73,8 +43,8 @@
               [attr.aria-pressed]="game.selectedZone === zone.id"
               (click)="setSelectedZone(zone.id)">
               {{ zone.name }}
-              @if (zone.levelCount && zone.hasPlannedCombats) {
-                <span>({{ getCompletedBiomeLevels(zone.biome) }}/{{ zone.levelCount }})</span>
+              @if (zoneLevelCount(zone.id) > 0) {
+                <span>({{ getCompletedZoneLevels(zone.id) }}/{{ zoneLevelCount(zone.id) }})</span>
               }
               @if (!isZoneUnlocked(zone.id)) {
                 <span> · Verrouillé</span>
@@ -421,12 +391,34 @@
         }
       </ng-template>
 
-      <div class="app-layout">
+      <header class="mobile-header">
+        <div class="mobile-header__brand">{{ mobileTitle }}</div>
+        <button
+          type="button"
+          class="mobile-header__menu-button"
+          aria-label="Ouvrir le menu"
+          [attr.aria-expanded]="mobileMenuVisible"
+          (click)="toggleMobileMenu($event)">
+          <span></span><span></span><span></span>
+        </button>
+      </header>
+
+      <div class="app-layout" [class.app-layout--game]="mobileOnGame" [class.app-layout--menu]="mobileMenuVisible">
         <nav class="desktop-section-rail" aria-label="Navigation principale">
           <button
             type="button"
-            [class.desktop-section-rail__item--active]="desktopView === 'characters'"
-            [attr.aria-pressed]="desktopView === 'characters'"
+            class="rail-game"
+            [class.desktop-section-rail__item--active]="mobileOnGame"
+            [attr.aria-pressed]="mobileOnGame"
+            title="Jeu"
+            (click)="showGameScreen()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>
+            <span>Jeu</span>
+          </button>
+          <button
+            type="button"
+            [class.desktop-section-rail__item--active]="isSectionActive('characters')"
+            [attr.aria-pressed]="isSectionActive('characters')"
             title="Personnages"
             (click)="setDesktopView('characters')">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3.5 19v-2.2A4.8 4.8 0 0 1 8.3 12h1.4a4.8 4.8 0 0 1 4.8 4.8V19M14.5 19v-1.8a5 5 0 0 1 5-5h1"/></svg>
@@ -436,8 +428,8 @@
             <button
               type="button"
               data-feature="houses"
-              [class.desktop-section-rail__item--active]="desktopView === 'houses'"
-              [attr.aria-pressed]="desktopView === 'houses'"
+              [class.desktop-section-rail__item--active]="isSectionActive('houses')"
+              [attr.aria-pressed]="isSectionActive('houses')"
               title="Maisons"
               (click)="setDesktopView('houses')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5"/><path d="M6.5 9.5V20h11V9.5"/><path d="M9.5 20v-6h5v6"/></svg>
@@ -450,8 +442,8 @@
           @if (sortedShopItemsWithIndex.length > 0 || game.missionsUnlocked) {
             <button
               type="button"
-              [class.desktop-section-rail__item--active]="desktopView === 'shop'"
-              [attr.aria-pressed]="desktopView === 'shop'"
+              [class.desktop-section-rail__item--active]="isSectionActive('shop')"
+              [attr.aria-pressed]="isSectionActive('shop')"
               data-feature="shop"
               title="Shop"
               (click)="setDesktopView('shop')">
@@ -466,8 +458,8 @@
             <button
               type="button"
               data-feature="essences"
-              [class.desktop-section-rail__item--active]="desktopView === 'essenceShop'"
-              [attr.aria-pressed]="desktopView === 'essenceShop'"
+              [class.desktop-section-rail__item--active]="isSectionActive('essenceShop')"
+              [attr.aria-pressed]="isSectionActive('essenceShop')"
               title="Shop d'essence"
               (click)="setDesktopView('essenceShop')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20c-4.5-2.4-7-5.4-7-9a7 7 0 0 1 14 0c0 3.6-2.5 6.6-7 9Z"/><path d="M12 16V8M12 12c-2.3-.5-3.7-1.8-4.3-3.7M12 13.5c2.1-.4 3.5-1.7 4.2-3.5"/></svg>
@@ -480,8 +472,8 @@
           @if (game.explorerUnlocked) {
             <button
               type="button"
-              [class.desktop-section-rail__item--active]="desktopView === 'quests'"
-              [attr.aria-pressed]="desktopView === 'quests'"
+              [class.desktop-section-rail__item--active]="isSectionActive('quests')"
+              [attr.aria-pressed]="isSectionActive('quests')"
               data-feature="mobs"
               title="Aventures"
               (click)="setDesktopView('quests')">
@@ -490,22 +482,25 @@
             </button>
           }
           @if (game.kitchen?.unlocked) {
-            <button type="button" data-feature="kitchen" [class.desktop-section-rail__item--active]="desktopView === 'kitchen'" title="Cuisine" (click)="setDesktopView('kitchen')">
+            <button type="button" data-feature="kitchen" [class.desktop-section-rail__item--active]="isSectionActive('kitchen')" title="Cuisine" (click)="setDesktopView('kitchen')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18M5 7h7v7H5M12 7h7v11h-7"/></svg><span>Cuisine</span>
               @if (hasNewKitchenDishes) {
                 <i class="desktop-section-rail__notification" aria-hidden="true"></i>
               }
             </button>
           }
-          <!-- <button type="button" data-feature="garden" [class.desktop-section-rail__item--active]="desktopView === 'garden'" title="Jardin" (click)="setDesktopView('garden')">
+          <!-- <button type="button" data-feature="garden" [class.desktop-section-rail__item--active]="isSectionActive('garden')" title="Jardin" (click)="setDesktopView('garden')">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V9M12 12c-4 0-7-2.5-7-6 4 0 7 2.5 7 6ZM12 15c4 0 7-2.5 7-6-4 0-7 2.5-7 6Z"/></svg><span>Jardin</span>
           </button> -->
-          <button type="button" data-feature="breeding" [class.desktop-section-rail__item--active]="desktopView === 'breeding'" title="Élevage" (click)="setDesktopView('breeding')">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="13" rx="6" ry="7.5"/><path d="M12 5.5c.8-2 2.6-2.8 3.6-1.6 1 1.2-.2 2.6-1.6 3"/></svg><span>Élevage</span>
+          <button type="button" data-feature="breeding" [class.desktop-section-rail__item--active]="isSectionActive('breeding')" title="Familiers" (click)="setDesktopView('breeding')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="13" rx="6" ry="7.5"/><path d="M12 5.5c.8-2 2.6-2.8 3.6-1.6 1 1.2-.2 2.6-1.6 3"/></svg><span>Familiers</span>
+          </button>
+          <button type="button" data-feature="eggs" [class.desktop-section-rail__item--active]="isSectionActive('eggs')" title="Œufs" (click)="setDesktopView('eggs')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="13" rx="7" ry="8"/></svg><span>Œufs</span>
           </button>
 
           @if (game.missionsUnlocked) {
-            <button type="button" data-feature="missions" [class.desktop-section-rail__item--active]="desktopView === 'missions'" title="Missions" (click)="setDesktopView('missions')">
+            <button type="button" data-feature="missions" [class.desktop-section-rail__item--active]="isSectionActive('missions')" title="Missions" (click)="setDesktopView('missions')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="m14.2 9.8 5-5"/></svg><span>Missions</span>
               @if (hasNewMissions) {
                 <i class="desktop-section-rail__notification" aria-hidden="true"></i>
@@ -513,25 +508,25 @@
             </button>
           }
           @if (game.primeBoard?.traders?.length) {
-            <button type="button" data-feature="traders" [class.desktop-section-rail__item--active]="desktopView === 'traders'" title="Marchands" (click)="setDesktopView('traders')">
+            <button type="button" data-feature="traders" [class.desktop-section-rail__item--active]="isSectionActive('traders')" title="Marchands" (click)="setDesktopView('traders')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-1.2 11H5.2z"/><path d="M8 8V6a4 4 0 0 1 8 0v2"/></svg><span>Marchands</span>
             </button>
           }
 
           @if (game.music?.unlocked) {
-            <button type="button" data-feature="music" [class.desktop-section-rail__item--active]="desktopView === 'music'" title="Musique" (click)="setDesktopView('music')">
+            <button type="button" data-feature="music" [class.desktop-section-rail__item--active]="isSectionActive('music')" title="Musique" (click)="setDesktopView('music')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2.5"/><circle cx="17" cy="16" r="2.5"/></svg><span>Musique</span>
             </button>
           }
           @if (game.lottery?.unlocked) {
-            <button type="button" data-feature="lottery" [class.desktop-section-rail__item--active]="desktopView === 'lottery'" title="Loterie" (click)="setDesktopView('lottery')">
+            <button type="button" data-feature="lottery" [class.desktop-section-rail__item--active]="isSectionActive('lottery')" title="Loterie" (click)="setDesktopView('lottery')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3z"/><circle cx="8" cy="9" r="1"/><circle cx="16" cy="9" r="1"/><circle cx="8" cy="15" r="1"/><circle cx="16" cy="15" r="1"/><circle cx="12" cy="12" r="1"/></svg><span>Loterie</span>
               @if (hasNewLottery) {
                 <i class="desktop-section-rail__notification" aria-hidden="true"></i>
               }
             </button>
           }
-          <button type="button" class="desktop-section-rail__settings" title="Paramètres" aria-label="Paramètres" (click)="openSettings($event)">⚙</button>
+          <button type="button" class="desktop-section-rail__settings" title="Paramètres" aria-label="Paramètres" (click)="openSettings($event)">⚙<span>Paramètres</span></button>
         </nav>
         <ng-scrollbar class="column column-left">
           <div class="desktop-side-resources">
@@ -703,100 +698,112 @@
           }
           @if (desktopView === 'breeding') {
             <section class="breeding-panel">
-              <h2>Élevage</h2>
-              <nav class="breeding-panel__tabs" aria-label="Élevage">
-                <button type="button" [class.breeding-panel__tab--active]="breedingView === 'monsters'" (click)="breedingView = 'monsters'">Liste des monstres</button>
-                <button type="button" [class.breeding-panel__tab--active]="breedingView === 'eggs'" (click)="breedingView = 'eggs'">Œufs</button>
-              </nav>
-              @if (breedingView === 'monsters') {
-                <div class="breeding-panel__body" aria-label="Liste des monstres">
-                  <nav class="breeding-panel__tabs" aria-label="Filtrer par biome">
-                    <button type="button" [class.breeding-panel__tab--active]="familiarBiome === 'all'" (click)="familiarBiome = 'all'">Tous</button>
-                    <button type="button" [class.breeding-panel__tab--active]="familiarBiome === 'forest'" (click)="familiarBiome = 'forest'">Forêt</button>
-                    <button type="button" [class.breeding-panel__tab--active]="familiarBiome === 'beach'" (click)="familiarBiome = 'beach'">Plage</button>
-                  </nav>
-                  @if (!game.breeding?.unlocked) {
-                    <p>Les œufs se débloquent avec le Fermier au niveau 400.</p>
-                  }
-                  @for (familiar of familiarsForBiome(); track familiar.monsterId) {
-                    <article class="breeding-card">
-                      @if (familiar.imageUrl) {
-                        <img [src]="familiar.imageUrl" [alt]="familiar.name" />
-                      }
-                      <div>
-                        <strong>{{ familiar.name }}</strong>
-                        <span>Niv. {{ familiar.level }}</span>
-                        <p>{{ familiar.damagePerSecond | formatNumber:1 }} dégâts/s dans cette zone</p>
-                        @if (familiar.passiveLabel) {
-                          <p>{{ familiar.passiveLabel }}</p>
-                        }
-                        @if (familiar.canSpawn) {
-                          @if (familiar.canChooseSpawn) {
-                            <select [value]="spawnMonsterChoice" (change)="spawnMonsterChoice = $any($event.target).value">
-                              <option value="">Choisir un monstre</option>
-                              @for (choice of game.breeding?.spawnChoices ?? []; track choice.id) {
-                                <option [value]="choice.id">{{ choice.name }}</option>
-                              }
-                            </select>
-                          }
-                          <button type="button" (click)="spawnFamiliarMonster(familiar.canChooseSpawn)">Faire apparaître</button>
-                        }
-                        @if (familiar.canCallMerchant) {
-                          @if (familiar.canChooseMerchant) {
-                            <select [value]="merchantChoice" (change)="merchantChoice = $any($event.target).value">
-                              <option value="">Choisir un marchand</option>
-                              @for (choice of game.breeding?.merchantChoices ?? []; track choice.id) {
-                                <option [value]="choice.id">{{ choice.name }}</option>
-                              }
-                            </select>
-                          }
-                          <button type="button" (click)="callFamiliarMerchant(familiar.canChooseMerchant)">Appeler un marchand</button>
-                        }
-                      </div>
-                    </article>
-                  }
-                </div>
-              }
-              @if (breedingView === 'eggs') {
-                <div class="breeding-panel__body" aria-label="Œufs">
-                  @if (!game.breeding?.unlocked) {
-                    <p>Les œufs se débloquent avec le Fermier au niveau 400.</p>
-                  } @else {
-                    @if ((game.breeding?.eggs?.length ?? 0) === 0) {
-                      <p>Aucun œuf en réserve. Ils tombent en tuant un monstre, à la loterie, ou dans un coffre.</p>
+              <h2>Familiers</h2>
+              <div class="breeding-panel__body" aria-label="Liste des familiers">
+                <nav class="breeding-panel__tabs" aria-label="Filtrer par biome">
+                  <button type="button" [class.breeding-panel__tab--active]="familiarBiome === 'all'" (click)="familiarBiome = 'all'">Tous</button>
+                  <button type="button" [class.breeding-panel__tab--active]="familiarBiome === 'forest'" (click)="familiarBiome = 'forest'">Forêt</button>
+                  <button type="button" [class.breeding-panel__tab--active]="familiarBiome === 'beach'" (click)="familiarBiome = 'beach'">Plage</button>
+                  <button type="button" [class.breeding-panel__tab--active]="familiarBiome === 'mine'" (click)="familiarBiome = 'mine'">Mine</button>
+                </nav>
+                @for (familiar of familiarsForBiome(); track familiar.monsterId) {
+                  <article class="breeding-card">
+                    @if (familiar.imageUrl) {
+                      <img [src]="familiar.imageUrl" [alt]="familiar.name" />
                     }
-                    @for (slot of game.breeding?.slots ?? []; track slot.id) {
-                      <article class="breeding-card">
-                        <strong>Emplacement {{ slot.id + 1 }}</strong>
-                        @if (slot.monsterId) {
-                          <p>{{ slot.monsterName }} · {{ slot.clicks | formatNumber:0 }} / {{ slot.hatchClicks | formatNumber:0 }} clics au centre</p>
-                        } @else {
-                          <p>Vide</p>
+                    <div>
+                      <strong>{{ familiar.name }}</strong>
+                      <span>Niv. {{ familiar.level }}</span>
+                      <p>{{ familiar.damagePerSecond | formatNumber:1 }} dégâts/s dans cette zone</p>
+                      @if (familiar.passiveLabel) {
+                        <p>{{ familiar.passiveLabel }}</p>
+                      }
+                      @for (action of familiar.actions; track action.id) {
+                        @if (action.canChoose) {
                           <select
-                            [value]="eggChoiceBySlot[slot.id] || ''"
-                            (change)="placeEgg(slot.id, $any($event.target).value)"
-                          >                 
-                            <option value="">Choisir un œuf</option>
-                            @for (egg of game.breeding?.eggs ?? []; track egg.resourceId) {
-                              <option [value]="egg.monsterId">{{ egg.name }} × {{ egg.amount | formatNumber:0 }}</option>
+                            [value]="actionChoice[familiar.monsterId + ':' + action.id] || ''"
+                            (change)="setActionChoice(familiar.monsterId + ':' + action.id, $any($event.target).value)"
+                          >
+                            <option value="">{{ action.choice === 'merchant' ? 'Choisir un marchand' : 'Choisir un monstre' }}</option>
+                            @for (choice of action.choices; track choice.id) {
+                              <option [value]="choice.id">{{ choice.name }}</option>
                             }
                           </select>
                         }
-                      </article>
-                    }
-                    @if (game.breeding?.nextSlot; as nextSlot) {
-                      <button type="button" [disabled]="!nextSlot.canUnlock" (click)="unlockEggSlot()">
-                        Nouvel emplacement
-                        @if (nextSlot.essence) { · {{ nextSlot.essence | formatNumber:0 }} essence }
-                        @if (nextSlot.tickets) { · {{ nextSlot.tickets | formatNumber:0 }} tickets }
-                      </button>
-                      @if (nextSlot.requirement) {
-                        <p>{{ nextSlot.requirement }}</p>
+                        <button
+                          type="button"
+                          [disabled]="action.remainingSeconds > 0"
+                          (click)="useFamiliarAction(familiar.monsterId, action)"
+                        >
+                          {{ action.label }}
+                          @if (action.remainingSeconds > 0) {
+                            <span> · {{ formatCooldown(action.remainingSeconds) }}</span>
+                          } @else {
+                            <span> · {{ action.cooldownSeconds | formatNumber:0 }} s</span>
+                          }
+                        </button>
                       }
+                    </div>
+                  </article>
+                }
+              </div>
+            </section>
+          }
+          @if (desktopView === 'eggs') {
+            <section class="breeding-panel">
+              <h2>Œufs</h2>
+              <div class="breeding-panel__body" aria-label="Œufs">
+                @if (!game.breeding?.unlocked) {
+                  <p>Les œufs se débloquent avec le Fermier au niveau 400.</p>
+                } @else {
+                  <p>
+                    Taux de drop d'œuf :
+                    <strong>{{ formatLuckPercent(game.breeding?.eggDropChance ?? 0) }}</strong>
+                    <span class="luck-bonus"> ({{ formatLuckPercent(game.breeding?.eggDropPerLuck ?? 0) }} × {{ game.breeding?.luck ?? 0 }} luck)</span>
+                  </p>
+                  @if (game.breeding?.autoEgg; as autoEgg) {
+                    <button type="button" (click)="toggleAutoEggs()">
+                      @if (autoEgg.enabled) {
+                        Arrêter la pose automatique · {{ formatCooldown(autoEgg.remainingSeconds) }}
+                      } @else {
+                        Poser les œufs toutes les {{ autoEgg.intervalSeconds | formatNumber:0 }} s
+                      }
+                    </button>
+                  }
+                  @if ((game.breeding?.eggs?.length ?? 0) === 0) {
+                    <p>Aucun œuf en réserve. Ils tombent en tuant un monstre, à la loterie, ou dans un coffre.</p>
+                  }
+                  @for (slot of game.breeding?.slots ?? []; track slot.id) {
+                    <article class="breeding-card">
+                      <strong>Emplacement {{ slot.id + 1 }}</strong>
+                      @if (slot.monsterId) {
+                        <p>{{ slot.monsterName }} · {{ slot.clicks | formatNumber:0 }} / {{ slot.hatchClicks | formatNumber:0 }} clics au centre</p>
+                      } @else {
+                        <p>Vide</p>
+                        <select
+                          [value]="eggChoiceBySlot[slot.id] || ''"
+                          (change)="placeEgg(slot.id, $any($event.target).value)"
+                        >
+                          <option value="">Choisir un œuf</option>
+                          @for (egg of game.breeding?.eggs ?? []; track egg.resourceId) {
+                            <option [value]="egg.monsterId">{{ egg.name }} × {{ egg.amount | formatNumber:0 }}</option>
+                          }
+                        </select>
+                      }
+                    </article>
+                  }
+                  @if (game.breeding?.nextSlot; as nextSlot) {
+                    <button type="button" [disabled]="!nextSlot.canUnlock" (click)="unlockEggSlot()">
+                      Nouvel emplacement
+                      @if (nextSlot.essence) { · {{ nextSlot.essence | formatNumber:0 }} essence }
+                      @if (nextSlot.tickets) { · {{ nextSlot.tickets | formatNumber:0 }} tickets }
+                    </button>
+                    @if (nextSlot.requirement) {
+                      <p>{{ nextSlot.requirement }}</p>
                     }
                   }
-                </div>
-              }
+                }
+              </div>
             </section>
           }
           @if (desktopView === 'missions' && game.missionsUnlocked) {
@@ -806,7 +813,7 @@
             <ng-container *ngTemplateOutlet="tradersSection"></ng-container>
           }
           @if (desktopView === 'music' && game.music?.unlocked) {
-            <app-music-panel></app-music-panel>
+            <app-music-panel (started)="onMusicStarted()"></app-music-panel>
           }
 
           @if (desktopView === 'lottery' && game.lottery; as lottery) {
@@ -1109,306 +1116,6 @@
       </div>
     </div>
 
-    <div class="mobile-shell">
-      <header class="mobile-header">
-        <div class="mobile-header__brand">Clicker</div>
-        <button
-          type="button"
-          class="mobile-header__menu-button"
-          aria-label="Ouvrir le menu"
-          [attr.aria-expanded]="mobileMenuVisible"
-          (click)="toggleMobileMenu($event)">
-          <span></span><span></span><span></span>
-        </button>
-      </header>
-
-      @if (mobileMenuVisible) {
-        <nav class="mobile-menu" aria-label="Navigation principale">
-          <button type="button" [class.mobile-menu__item--active]="mobileScreen === 'game'" (click)="setMobileScreen('game')">Jeu</button>
-          <button type="button" [class.mobile-menu__item--active]="mobileScreen === 'shop'" (click)="setMobileScreen('shop')">Shop</button>
-          <button type="button" [class.mobile-menu__item--active]="mobileScreen === 'workers'" (click)="setMobileScreen('workers')">Persos</button>
-          @if (game.missionsUnlocked) {
-            <button type="button" [class.mobile-menu__item--active]="mobileScreen === 'missions'" (click)="setMobileScreen('missions')">Missions</button>
-          }
-          @if (game.primeBoard?.traders?.length) {
-            <button type="button" [class.mobile-menu__item--active]="mobileScreen === 'traders'" (click)="setMobileScreen('traders')">Marchands</button>
-          }
-          @if (game.music?.unlocked) {
-            <button type="button" [class.mobile-menu__item--active]="mobileScreen === 'music'" (click)="setMobileScreen('music')">Musique</button>
-          }
-          <button type="button" [class.mobile-menu__item--active]="mobileScreen === 'settings'" (click)="setMobileScreen('settings')">Paramètres</button>
-        </nav>
-      }
-
-      <main class="mobile-content">
-        @if (mobileScreen === 'game') {
-          <section
-            class="mobile-screen mobile-screen--game"
-            [class.mobile-screen--solar]="game.solarAreaExpanded"
-            (click)="onSolarMainAreaClick($event)">
-            @if (musicBeats.length) {
-              <div class="music-hud">
-                <span class="music-hud__combo">{{ musicCombo }}</span>
-                <span class="music-hud__beats" aria-hidden="true">
-                  @for (beat of musicBeats; track beat.index) {
-                    <i class="music-hud__beat" [class.music-hud__beat--on]="beat.current" [class.music-hud__beat--hit]="beat.hit" [style.background]="beat.color"></i>
-                  }
-                </span>
-              </div>
-            }
-            <div class="mobile-game-status">
-              <span>{{ game.clicks | formatNumber }}</span>
-              <span>{{ game.valueAutoPerSecond | formatNumber }}/s</span>
-              <span class="mobile-game-status__damage">{{ game.clickValue | formatNumber }} dégâts/clic</span>
-              <span class="mobile-game-status__essence">{{ formatResourceValue(game.monsterEssence != null ? game.monsterEssence : 0) }} essence</span>
-              @if (game.primeBoard?.unlocked) {
-                <span [matTooltip]="game.primeBoard?.gainLabel || ''">{{ formatResourceValue(game.primeBoard?.respect || 0) }} respect</span>
-              }
-            </div>
-            @if (game.currentMonster) {
-              <div
-                class="mobile-monster-title"
-                [class.mobile-monster-title--boss]="game.currentMonster && (game.currentMonster.isBoss || game.currentMonster.isPrime)"
-                >
-                <div class="mobile-monster-title__heading">
-                  @if (game.currentMonster.isPrime) {
-                    <span class="monster-title__boss">PRIME</span>
-                  }
-                  @if (game.currentMonster.isBoss && !game.currentMonster.isPrime) {
-                    <span class="monster-title__boss">DANGER BOSS</span>
-                  }
-                  <span class="mobile-monster-title__name">{{ game.currentMonster.name }}</span>
-                  @if (game.currentMonster.isPlannedCombat || game.currentMonster.isPrime) {
-                    <button
-                      type="button"
-                      class="planned-combat-cancel"
-                      [attr.aria-label]="game.currentMonster.isPrime ? 'Annuler la prime' : 'Annuler le combat scénarisé'"
-                      (click)="game.currentMonster.isPrime ? cancelPrime($event) : cancelPlannedCombat($event)">
-                      Annuler
-                    </button>
-                  }
-                </div>
-                <div class="mobile-monster-title__details">
-                  @if (!game.currentMonster.healthBars) {
-                    <strong>
-                      {{ formatMonsterHp(game.currentMonster.currentHp) }} HP
-                    </strong>
-                  }
-                  @if (game.currentMonster.healthBars; as healthBars) {
-                    <strong>{{ formatMonsterHp(getHealthBarTotal(healthBars.current)) }} HP</strong>
-                    @if (healthBars.max.click > 0) {
-                      <strong class="monster-title__hp--click">
-                        {{ formatMonsterHp(healthBars.current.click) }}
-                      </strong>
-                    }
-                    @if (healthBars.max.afk > 0 && healthBars.max.click > 0) {
-                      <span class="monster-title__hp-separator">+</span>
-                    }
-                    @if (healthBars.max.afk > 0) {
-                      <strong class="monster-title__hp--afk">
-                        {{ formatMonsterHp(healthBars.current.afk) }}
-                      </strong>
-                    }
-                    @if (healthBars.max.pet > 0 && (healthBars.max.click > 0 || healthBars.max.afk > 0)) {
-                      <span class="monster-title__hp-separator">+</span>
-                    }
-                    @if (healthBars.max.pet > 0) {
-                      <strong class="monster-title__hp--pet">
-                        {{ formatMonsterHp(healthBars.current.pet) }}
-                      </strong>
-                    }
-                  }
-                  @if (game.currentMonster.damageMode === 'click') {
-                    <span>Clics uniquement</span>
-                  }
-                  @if (game.currentMonster.damageMode === 'afk') {
-                    <span>AFK uniquement</span>
-                  }
-                  @if (game.currentMonster.damageMode === 'pet') {
-                    <span>Familier uniquement</span>
-                  }
-                  @if (game.currentMonster.plannedCombatEnemyCount) {
-                    <span>
-                      {{ game.currentMonster.plannedCombatEnemyNumber }}/{{ game.currentMonster.plannedCombatEnemyCount }}
-                    </span>
-                  }
-                  <span>{{ game.currentMonster.remainingSeconds }} s</span>
-                </div>
-                @if (!game.currentMonster.healthBars) {
-                  <div class="mobile-monster-title__hp-track">
-                    <div [style.width.%]="getMonsterHpPercent()"></div>
-                  </div>
-                }
-                @if (game.currentMonster.healthBars) {
-                  <div class="mobile-monster-title__hp-track mobile-monster-title__hp-track--split">
-                    <div class="monster-title__hp-fill--click" [style.width.%]="getHealthBarPercent('click')"></div>
-                    <div class="monster-title__hp-fill--afk" [style.width.%]="getHealthBarPercent('afk')"></div>
-                    <div class="monster-title__hp-fill--pet" [style.width.%]="getHealthBarPercent('pet')"></div>
-                  </div>
-                }
-              </div>
-            }
-            <div class="mobile-center-zone center-zone-wrapper">
-              @if (!game.monsterUnlocked || !game.currentMonster) {
-                <div id="click-area" (click)="!game.solarAreaExpanded && click($event)"></div>
-              }
-              @if (game.monsterUnlocked && game.currentMonster) {
-                <div id="monster-area" class="monster-area" [class.monster-area--boss]="game.currentMonster.isBoss || game.currentMonster.isPrime" (click)="!game.solarAreaExpanded && click($event)">
-                  @if (game.currentMonster.imageUrl) {
-                    <img [src]="game.currentMonster.imageUrl" [alt]="game.currentMonster.name" class="monster-area__img" />
-                  }
-                  @if (!game.currentMonster.imageUrl) {
-                    <span class="monster-area__placeholder">{{ game.currentMonster.name.charAt(0) }}</span>
-                  }
-                  @if (!game.currentMonster.healthBars) {
-                    <div class="monster-area__hp-track"><div class="monster-area__hp-fill" [style.width.%]="getMonsterHpPercent()"></div></div>
-                  }
-                  @if (game.currentMonster.healthBars) {
-                    <div class="monster-area__hp-track monster-area__hp-track--split">
-                      <div class="monster-area__hp-fill monster-area__hp-fill--click" [style.width.%]="getHealthBarPercent('click')"></div>
-                      <div class="monster-area__hp-fill monster-area__hp-fill--afk" [style.width.%]="getHealthBarPercent('afk')"></div>
-                      <div class="monster-area__hp-fill monster-area__hp-fill--pet" [style.width.%]="getHealthBarPercent('pet')"></div>
-                    </div>
-                  }
-                  <div class="monster-area__timer">{{ game.currentMonster.remainingSeconds }}s</div>
-                </div>
-              }
-            </div>
-            <div class="mobile-sun-lane">
-              <app-sun-area
-                [sunUnlocked]="game.sunUnlocked || false"
-                [sunSpeedFactor]="(game.sunSpeedFactor != null ? game.sunSpeedFactor : 1) * 0.5"
-                [sunSizeFactor]="game.sunSizeFactor != null ? game.sunSizeFactor : 1"
-                [sunDamageMultiplier]="game.sunDamageMultiplier"
-                [doubleSun]="game.solarAreaExpanded || false"
-                [activeSolarColor]="game.activeSolarColor || 'yellow'"
-                [mobileLayout]="true"
-                (clicked)="onSunClicked()">
-              </app-sun-area>
-            </div>
-            @if (game.powerUnlocked) {
-              <div class="mobile-powers-dock">
-                <div class="mobile-power-list">
-                  @for (entry of sortedPowersWithIndex; track trackByPowerEntry($index, entry)) {
-                    <app-power-area
-                      [powerSelected]="entry.power"
-                      [powerIndex]="entry.index"
-                      [manaCost]="getPowerManaCost(entry.index)"
-                      [baitCost]="getPowerBaitCost(entry.index)"
-                      [canCast]="getCanCastPower(entry.index)"
-                      [effectRemainingPercent]="getEffectRemainingPercent(entry.power.id)"
-                      (bought)="onPowerBought()"
-                      (cast)="onPowerCast(entry.index)">
-                    </app-power-area>
-                  }
-                </div>
-                <div class="mobile-mana">
-                  <div class="mana-bar__track"><div class="mana-bar__fill" [style.width.%]="manaBarPercent"></div><span class="mana-label">{{ game.mana | formatNumber:0 }}/{{ game.maxMana | formatNumber:0 }}</span></div>
-                </div>
-              </div>
-            }
-          </section>
-        }
-
-        @if (mobileScreen === 'shop') {
-          <section class="mobile-screen">
-            <h1 class="mobile-screen__title">Shop</h1>
-            <div class="mobile-items-list">
-              @for (entry of sortedShopItemsWithIndex; track trackByShopEntry($index, entry)) {
-                <app-shop-item-area [shopItemSelected]="entry.item" [itemIndex]="entry.index" (bought)="onShopItemBought()"></app-shop-item-area>
-              }
-            </div>
-            @if (sortedShopItemsWithIndex.length === 0) {
-              <p class="shop-items-empty">Aucun objet à acheter pour le moment.</p>
-            }
-            <ng-container *ngTemplateOutlet="shopTrades"></ng-container>
-          </section>
-        }
-
-        @if (mobileScreen === 'workers') {
-          <section class="mobile-screen">
-            <h1 class="mobile-screen__title">Personnages</h1>
-            <ng-container *ngTemplateOutlet="workerSectionMenu"></ng-container>
-            @if (workerView === 'workers') {
-              <div class="mobile-workers-list">
-                @for (worker of workersAvailable; track trackByIndex(i, worker); let i = $index) {
-                  @if (worker.doesAppearInGame) {
-                    <app-worker-area [workerSelected]="worker" [workerIndex]="i" [workersAvailable]="workersAvailable" [clicks]="game.clicks" (upgraded)="onWorkerUpgraded()"></app-worker-area>
-                  }
-                }
-              </div>
-            }
-          </section>
-        }
-
-        @if (mobileScreen === 'missions' && game.missionsUnlocked) {
-          <section class="mobile-screen">
-            <ng-container *ngTemplateOutlet="missionsSection"></ng-container>
-          </section>
-        }
-        @if (mobileScreen === 'traders') {
-          <section class="mobile-screen">
-            <ng-container *ngTemplateOutlet="tradersSection"></ng-container>
-          </section>
-        }
-        @if (mobileScreen === 'music' && game.music?.unlocked) {
-          <section class="mobile-screen">
-            <app-music-panel></app-music-panel>
-          </section>
-        }
-
-        @if (mobileScreen === 'settings') {
-          <section class="mobile-screen mobile-screen--settings">
-            <h1 class="mobile-screen__title">Paramètres</h1>
-            <div class="mobile-settings-stats">
-              <div><span>Temps de jeu</span><strong>{{ playTimeLabel }}</strong></div>
-              <div><span>Clics</span><strong>{{ totalManualClicks | formatNumber:0 }}</strong></div>
-              <div><span>Essence</span><strong>{{ formatResourceValue(game.monsterEssence != null ? game.monsterEssence : 0) }}</strong></div>
-            </div>
-            <div class="mobile-save-actions">
-              <button type="button" (click)="exportSave()">Exporter la sauvegarde</button>
-              <label>Importer la sauvegarde<input type="file" (change)="importSave($event)" accept=".json" /></label>
-            </div>
-            @if (importError) {
-              <p class="settings-import-error">Erreur lors de l'importation : fichier invalide.</p>
-            }
-            <ng-container *ngTemplateOutlet="featureColors"></ng-container>
-            <ng-container *ngTemplateOutlet="devTools"></ng-container>
-            <h2 class="mobile-section-title">Lore déjà vu</h2>
-            @if (loreHistory.length > 0) {
-              <div class="mobile-lore-list">
-                @for (lore of loreHistory; track lore; let i = $index) {
-                  <button type="button" [class.mobile-lore-list__item--active]="i === selectedLoreIndex" (click)="selectLore(i)">{{ lore.title }}</button>
-                }
-              </div>
-            } @else {
-              <p class="settings-section__empty">Aucun message de lore pour le moment.</p>
-            }
-            @if (selectedLore) {
-              <div class="mobile-lore-detail">
-                <h3>{{ selectedLore.title }}</h3>
-                <p>{{ selectedLore.text }}</p>
-                @if (selectedLore.imageUrl) {
-                  <img [src]="selectedLore.imageUrl" alt="" />
-                }
-              </div>
-            }
-          </section>
-        }
-      </main>
-
-      <nav class="mobile-tab-bar" [class.mobile-tab-bar--missions]="game.missionsUnlocked" aria-label="Navigation mobile">
-        <button type="button" [class.mobile-tab-bar__item--active]="mobileScreen === 'game'" (click)="setMobileScreen('game')"><span>◉</span>Jeu</button>
-        <button type="button" [class.mobile-tab-bar__item--active]="mobileScreen === 'shop'" (click)="setMobileScreen('shop')"><span>▣</span>Shop</button>
-        <button type="button" [class.mobile-tab-bar__item--active]="mobileScreen === 'workers'" (click)="setMobileScreen('workers')"><span>♙</span>Persos</button>
-        @if (game.missionsUnlocked) {
-          <button type="button" [class.mobile-tab-bar__item--active]="mobileScreen === 'missions'" (click)="setMobileScreen('missions')"><span>◎</span>Missions@if (hasNewMissions) {
-          <i class="mobile-tab-bar__notification" aria-hidden="true"></i>
-        }</button>
-      }
-      <button type="button" [class.mobile-tab-bar__item--active]="mobileScreen === 'settings'" (click)="setMobileScreen('settings')"><span>⚙</span>Paramètres</button>
-    </nav>
-  </div>
 </div>
 
 @if (resourcesVisible) {

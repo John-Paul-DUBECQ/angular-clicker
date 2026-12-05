@@ -1,6 +1,7 @@
 import { UnlockMethod } from '../unlocks/unlock-method';
+import { UnlockUpgrade } from '../unlocks/unlock-upgrade';
 import { VESSEL_WORKER_INDEX } from '../unlocks/vessel';
-import { DishDefinition } from './dish.model';
+import { DishDefinition, dishUpgradeId } from './dish.model';
 import { explorerLevelUnlock } from './kitchen-unlock';
 
 function workerLevel(workerIndex: number, level: number, description: string): UnlockMethod {
@@ -26,7 +27,9 @@ export const LIST_DISH: DishDefinition[] = [
       { resourceId: 'detritus', amount: 2 },
       { resourceId: 'cargo-scrap', amount: 3 },
     ],
-    effects: [{ kind: 'monster-spawn-rate', baseValue: 0.25 }],
+    effects: [
+      UnlockUpgrade.temporary(dishUpgradeId('ragout-de-mosh'), 'monsterSpawnRateMultiplier', 0.25, 60),
+    ],
     tags: ['Monstres'],
     baseDurationSeconds: 60,
     unlockMethod: explorerLevelUnlock(60),
@@ -41,7 +44,9 @@ export const LIST_DISH: DishDefinition[] = [
       { resourceId: 'mosh-tooth', amount: 2 },
       { resourceId: 'mosh-tail', amount: 3 },
     ],
-    effects: [{ kind: 'resource-drop', baseValue: 0.3 }],
+    effects: [
+      UnlockUpgrade.temporary(dishUpgradeId('queue-grillee'), 'resourceDropMultiplier', 0.3, 45),
+    ],
     tags: ['Ressources'],
     baseDurationSeconds: 45,
     unlockMethod: explorerLevelUnlock(65),

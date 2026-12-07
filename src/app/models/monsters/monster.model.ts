@@ -10,7 +10,7 @@ export type FamiliarPassiveKind =
   | 'familiar-damage'
   | 'luck';
 
-export type FamiliarActionChoice = 'monster' | 'merchant';
+export type FamiliarActionChoice = 'monster' | 'merchant' | 'vessel';
 
 /**
  * Bouton du familier. Chaque effet est un UnlockUpgrade.onClick :

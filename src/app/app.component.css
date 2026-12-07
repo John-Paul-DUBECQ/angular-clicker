@@ -185,12 +185,7 @@
 .desktop-section-rail button[data-feature="lottery"] { color: var(--feature-lottery, #2ec4d6); }
 .desktop-section-rail button[data-feature="missions"] { color: var(--feature-missions, #0081cf); }
 .desktop-section-rail button[data-feature="traders"] { color: var(--feature-traders, #008f7a); }
-.desktop-section-rail button[data-feature="mobs"].desktop-section-rail__item--active { color: var(--feature-mobs, #c44536) !important; }
-.desktop-section-rail button[data-feature="kitchen"].desktop-section-rail__item--active { color: var(--feature-kitchen, #8a5a2b) !important; }
-.desktop-section-rail button[data-feature="garden"].desktop-section-rail__item--active { color: var(--feature-garden, #2f8f4e) !important; }
-.desktop-section-rail button[data-feature="breeding"].desktop-section-rail__item--active { color: var(--feature-breeding, #8fd18a) !important; }
-.desktop-section-rail button[data-feature="shop"].desktop-section-rail__item--active { color: var(--feature-shop, #3e6fb5) !important; }
-.desktop-section-rail button[data-feature="lottery"].desktop-section-rail__item--active { color: var(--feature-lottery, #2ec4d6) !important; }
+.desktop-section-rail button[data-feature="eggs"]{ color: var(--feature-eggs, #8fd18a) !important; }
 
 .streak-bar__fill {
   height: 100%;
@@ -1336,22 +1331,22 @@
 }
 
 .breeding-panel__tabs {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
   gap: 0.35rem;
 }
 
 .breeding-panel__tabs button {
-  border: 1px solid #3d4d62;
+  border: 1px solid var(--feature-breeding, #8fd18a);
   padding: 0.35rem 0.6rem;
-  background: #243140;
-  color: #b7c6d6;
+  background: color-mix(in srgb, var(--feature-breeding, #8fd18a) 50%, transparent);
+  color: #ffffff;
   cursor: pointer;
   font-size: 0.72rem;
 }
 
 .breeding-panel__tab--active {
-  border-color: #6ec8ff !important;
+  border-color: #ffffff !important;
   color: #eaf6ff !important;
 }
 
@@ -1360,17 +1355,19 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 10px;
+  margin: 8px;
+  color: #ffffff;
 }
 
 .breeding-card {
   display: flex;
-  gap: 10px;
-  align-items: flex-start;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
   padding: 8px;
-  border: 1px solid #3d4d62;
+  border: 1px solid var(--feature-breeding, #8fd18a);
+  background: #292929;
   border-radius: 6px;
-  background: #243140;
 }
 
 .breeding-card img {
@@ -1379,27 +1376,69 @@
   object-fit: contain;
 }
 
+.breeding-card__header {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  justify-content: space-between;
+}
+
 .breeding-card p,
 .breeding-card span {
-  margin: 0 0 4px;
-  font-size: 0.75rem;
+  font-size: 0.85rem;
+  margin: 0;
+  text-align: center;
 }
 
 .breeding-card strong {
   margin-right: 8px;
 }
 
-.breeding-card select,
-.breeding-card button,
-.breeding-eggs button,
-.breeding-panel__body > button {
-  margin: 4px 6px 0 0;
-  border: 1px solid #3d4d62;
-  background: #1b222b;
-  color: #d5dde6;
-  cursor: pointer;
-  font-size: 0.72rem;
+.breeding-panel__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
 }
+
+.breeding-card button,
+.breeding-card select {
+  border: 1px solid var(--feature-breeding, #8fd18a);
+  background: color-mix(in srgb, var(--feature-breeding, #8fd18a) 50%, transparent);
+  color: #ffffff;
+  padding: 7px 10px;
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.egg-cards-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+}
+
+.egg-card {
+  border: 1px dashed var(--feature-eggs, #8fd18a);
+
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 6px;
+}
+
+.egg-card button,
+.egg-card select,
+.egg-card__button {
+  border: 1px solid var(--feature-eggs, #8fd18a);
+  background: color-mix(in srgb, var(--feature-eggs, #8fd18a) 50%, transparent);
+  color: #ffffff;
+  padding: 7px 10px;
+  margin: 0;
+  font-size: 0.95rem;
+}
+
 
 .breeding-eggs {
   display: flex;

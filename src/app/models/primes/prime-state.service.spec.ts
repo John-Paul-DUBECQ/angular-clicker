@@ -3,7 +3,7 @@ import { RewardService } from '../reward';
 import { ResourcesService } from '../game/resources.service';
 import { UnlockUpgradeService } from '../game/unlock-upgrade.service';
 import { ShopItem } from '../shop-item';
-import { pickPrimeMonster, formatRespectGain, PRIME_DELAY_MS, PRIME_HP_PER_SECOND_MAX, PRIME_MAX_OFFERS, PRIME_SPAWN_MIN_MS, PRIME_SPAWN_MAX_MS, PRIME_LISTING_MIN_MS, PRIME_LISTING_MAX_MS } from './prime.model';
+import { pickPrimeMonster, formatRespectGain, PRIME_DELAY_MS, PRIME_HP_PER_SECOND_MAX, PRIME_MAX_OFFERS, PRIME_SPAWN_MIN_MS, PRIME_SPAWN_MAX_MS, PRIME_LISTING_MIN_MS, PRIME_LISTING_MAX_MS, PRIME_TRADES } from './prime.model';
 import { Monster } from '../monsters/monster.model';
 import { UnlockContext } from '../unlocks/unlock-method';
 import { UnlockUpgrade } from '../unlocks/unlock-upgrade';
@@ -148,6 +148,40 @@ describe('PrimeStateService', () => {
     const later = primes.getView(2_000, 'forest', true, context, undefined, 0, afkPerSecond * 50);
     const laterBait = later.traders[0].trades.find((trade) => trade.id === 'terry-baits');
     expect(laterBait?.discountedGoldCost).toBe(discounted);
+  });
+
+  it('n’affiche que les échanges tirés selon leur probabilité', () => {
+    spyOn(Math, 'random').and.returnValue(0);
+    primes.forceSpawnTrader(1_000, undefined, 'ordrenumerix');
+
+    const view = primes.getView(1_000, 'forest', true, context);
+    expect(view.traders[0].trades.map((trade) => trade.id)).toEqual([
+      'ordrenumerix-tuna',
+      'ordrenumerix-salmon',
+    ]);
+    expect(primes.buyTrade('ordrenumerix-cod', context)).toBeFalse();
+
+    primes.setSaveData(primes.getSaveData());
+    const reloaded = primes.getView(1_000, 'forest', true, context);
+    expect(reloaded.traders[0].trades.map((trade) => trade.id)).toEqual([
+      'ordrenumerix-tuna',
+      'ordrenumerix-salmon',
+    ]);
+  });
+
+  it('traite 0.0001 comme une chance de 0.01 pourcent', () => {
+    const cod = PRIME_TRADES.find((trade) => trade.id === 'ordrenumerix-cod')!;
+    const previousProbability = cod.probabilityToSpawn;
+    cod.probabilityToSpawn = 0.0001;
+    spyOn(Math, 'random').and.returnValue(0.0002);
+
+    try {
+      primes.forceSpawnTrader(1_000, undefined, 'ordrenumerix');
+      const view = primes.getView(1_000, 'forest', true, context);
+      expect(view.traders[0].trades.some((trade) => trade.id === 'ordrenumerix-cod')).toBeFalse();
+    } finally {
+      cod.probabilityToSpawn = previousProbability;
+    }
   });
 
   it('fige le prix en or et laisse acheter un très grand montant', () => {

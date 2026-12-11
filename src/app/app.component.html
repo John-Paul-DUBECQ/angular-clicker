@@ -492,12 +492,14 @@
           <!-- <button type="button" data-feature="garden" [class.desktop-section-rail__item--active]="isSectionActive('garden')" title="Jardin" (click)="setDesktopView('garden')">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V9M12 12c-4 0-7-2.5-7-6 4 0 7 2.5 7 6ZM12 15c4 0 7-2.5 7-6-4 0-7 2.5-7 6Z"/></svg><span>Jardin</span>
           </button> -->
-          <button type="button" data-feature="breeding" [class.desktop-section-rail__item--active]="isSectionActive('breeding')" title="Familiers" (click)="setDesktopView('breeding')">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="13" rx="6" ry="7.5"/><path d="M12 5.5c.8-2 2.6-2.8 3.6-1.6 1 1.2-.2 2.6-1.6 3"/></svg><span>Familiers</span>
-          </button>
-          <button type="button" data-feature="eggs" [class.desktop-section-rail__item--active]="isSectionActive('eggs')" title="Œufs" (click)="setDesktopView('eggs')">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="13" rx="7" ry="8"/></svg><span>Œufs</span>
-          </button>
+          @if (game.breeding?.unlocked) {
+            <button type="button" data-feature="breeding" [class.desktop-section-rail__item--active]="isSectionActive('breeding')" title="Familiers" (click)="setDesktopView('breeding')">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="13" rx="6" ry="7.5"/><path d="M12 5.5c.8-2 2.6-2.8 3.6-1.6 1 1.2-.2 2.6-1.6 3"/></svg><span>Familiers</span>
+            </button>
+            <button type="button" data-feature="eggs" [class.desktop-section-rail__item--active]="isSectionActive('eggs')" title="Œufs" (click)="setDesktopView('eggs')">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="13" rx="7" ry="8"/></svg><span>Œufs</span>
+            </button>
+          }
 
           @if (game.missionsUnlocked) {
             <button type="button" data-feature="missions" [class.desktop-section-rail__item--active]="isSectionActive('missions')" title="Missions" (click)="setDesktopView('missions')">

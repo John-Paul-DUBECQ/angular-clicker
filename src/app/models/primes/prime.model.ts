@@ -11,9 +11,9 @@ export const PRIME_SPAWN_MAX_MS = 10 * 60 * 1000;
 /** Durée d'affichage d'une prime sur le panneau. */
 export const PRIME_LISTING_MIN_MS = 5 * 60 * 1000;
 export const PRIME_LISTING_MAX_MS = 10 * 60 * 1000;
-export const PRIME_MAX_OFFERS = 3;
-export const TRADER_INTERVAL_MS = 5 * 60 * 1000;
-export const TRADER_BASE_DURATION_MS = 5 * 60 * 1000;
+export const PRIME_MAX_OFFERS = 5;
+export const TRADER_INTERVAL_MS = 15 * 60 * 1000; //temps entre chaque marchand
+export const TRADER_BASE_DURATION_MS = 2 * 60 * 1000; //temps de durée de chaque marchand
 export const PRIME_TIME_MIN_SECONDS = 20;
 export const PRIME_TIME_MAX_SECONDS = 45;
 export const PRIME_HP_PER_SECOND_MIN = 5;
@@ -84,6 +84,7 @@ export interface PrimeTradeDefinition {
   resourceRewards?: ResourceCost[];
   /** Nombre d'achats possibles pendant un passage du marchand. */
   maxPerVisit: number;
+  probabilityToSpawn: number;
 }
 
 export interface PrimeMerchantDefinition {
@@ -164,11 +165,13 @@ export const PRIME_MERCHANTS: PrimeMerchantDefinition[] = [
       'D\'habitude je vends des insectes mais je n\'ai pas encore mes fournisseurs ici.'
     ],
   },{
-    id: 'umbada',
-    name: 'Umbada',
+    id: 'ordrenumerix',
+    name: 'OrdreNumerix',
     imageUrl: 'assets/img/shadocks/mosh.png',
     dialogues: [
-      
+      "Comment ça, il est pas frais mon poisson ?",
+      "JE-NE-LOUE-PAS-LES-POISSONS !!!",
+      "La mer ? Quel rapport entre la mer et mes poissons ?"
     ],
   },
 ];
@@ -182,6 +185,7 @@ export const PRIME_TRADES: PrimeTradeDefinition[] = [
     goldCostSeconds: 90,
     resourceRewards: [{ resourceId: 'bait', amount: 5 }],
     maxPerVisit: 4,
+    probabilityToSpawn: 1,
   },
   {
     id: 'terry-tickets',
@@ -192,6 +196,36 @@ export const PRIME_TRADES: PrimeTradeDefinition[] = [
     resourceRewards: [{ resourceId: 'ticket', amount: 10 }],
     unlockMethod: UnlockMethod.minRespect(100),
     maxPerVisit: 2,
+    probabilityToSpawn: 1,
+  },
+
+  {
+    id: 'ordrenumerix-tuna',
+    merchantId: 'ordrenumerix',
+    name: 'Thon',
+    description: 'J\'en ai trouvé par terre tout à l\'heure, mais je veux bien te les vendre.',
+    goldCostSeconds: Math.floor(Math.random() * 100) + 100,
+    resourceRewards: [{ resourceId: 'tuna', amount: Math.floor(Math.random() * 4) + 1 }],
+    maxPerVisit: Math.floor(Math.random() * 1) + 2,
+    probabilityToSpawn: 0.8,
+  },{
+    id: 'ordrenumerix-salmon',
+    merchantId: 'ordrenumerix',
+    name: 'Saumon',
+    description: 'Du saumon bien frais pêché ce matin.',
+    goldCostSeconds: Math.floor(Math.random() * 100) + 200,
+    resourceRewards: [{ resourceId: 'salmon', amount: Math.floor(Math.random() * 3) + 1 }],
+    maxPerVisit: Math.floor(Math.random() * 1) + 1,
+    probabilityToSpawn: 0.6,
+  },{
+    id: 'ordrenumerix-cod',
+    merchantId: 'ordrenumerix',
+    name: 'Cabillaud',
+    description: 'Du cabillaud moins frais pêché la veille.',
+    goldCostSeconds: Math.floor(Math.random() * 100) + 300,
+    resourceRewards: [{ resourceId: 'cod', amount: Math.floor(Math.random() * 2) + 1 }],
+    maxPerVisit: Math.floor(Math.random() * 2) + 1,
+    probabilityToSpawn: 0.4,
   },
 ];
 

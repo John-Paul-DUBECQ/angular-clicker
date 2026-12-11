@@ -139,5 +139,21 @@ export const RESOURCE_DEFINITIONS: GameResource[] = [
     id: 'oil',
     name: 'Huile',
     description: 'Une huile récupérée sur un monstre.',
+  },{
+    id: 'piyoko',
+    name: 'Piyoko',
+    description: 'Friandise qui a pour réputation de pouvoir tenir des décennies sans périmer. Elle n\'est plus produite depuis près de 50 ans, ce n\'est cependant pas si rare d\'en trouver.',
+  },{
+    id: 'salmon',
+    name: 'Saumon',
+    description: '',
+  },{
+    id: 'tuna',
+    name: 'Thon',
+    description: '',
+  },{
+    id: 'cod',
+    name: 'Cabillaud',
+    description: '',
   },
 ];

@@ -49,39 +49,43 @@ export const LIST_DISH: DishDefinition[] = [
     ],
     tags: ['Ressources'],
     baseDurationSeconds: 45,
-    unlockMethod: explorerLevelUnlock(65),
+    unlockMethod: explorerLevelUnlock(70),
     imageUrl: 'assets/img/shadocks/mosh.png',
   },
+  {
+    id: 'space-cowboy',
+    name: 'Space Cowboy',
+    description: 'Un plat typique du siècle dernier; Et il aurait dû y rester.',
+    ingredients: [
+      { resourceId: 'food', amount: 2 },
+      { resourceId: 'cargo-scrap', amount: 5 },
+      { resourceId: 'hunter-beacon', amount: 1 },
+      { resourceId: 'piyoko', amount: 1 },
+    ],
+    effects: [
+      UnlockUpgrade.temporary(dishUpgradeId('space-cowboy'), 'damageMultiplier', 1.5, 40),
+    ],
+    tags: ['Combat'],
+    baseDurationSeconds: 40,
+    unlockMethod: explorerLevelUnlock(85),
+  },
   
-  // {
-  //   id: 'noyau-saute',
-  //   name: 'Noyau sauté',
-  //   description: 'Le cœur du Super-Mosh, revenu à feu vif.',
-  //   ingredients: [
-  //     { resourceId: 'super-mosh-core', amount: 1 },
-  //     { resourceId: 'mosh-paw', amount: 3 },
-  //   ],
-  //   effects: [{ kind: 'damage-multiplier', baseValue: 1.5 }],
-  //   tags: ['Combat'],
-  //   baseDurationSeconds: 40,
-  //   unlockMethod: explorerLevelUnlock(70),
-  // },
-  // {
-  //   id: 'encre-flambee',
-  //   name: 'Encre flambée',
-  //   description: 'L\'encre éclate au contact de la poêle.',
-  //   ingredients: [
-  //     { resourceId: 'gribouy-ink', amount: 2 },
-  //     { resourceId: 'food', amount: 1 },
-  //   ],
-  //   effects: [
-  //     { kind: 'critical-chance', baseValue: 0.05 },
-  //     { kind: 'critical-damage', baseValue: 0.25 },
-  //   ],
-  //   tags: ['Combat'],
-  //   baseDurationSeconds: 35,
-  //   unlockMethod: explorerLevelUnlock(75),
-  // },
+  {
+    id: 'hollandais-volant',
+    name: 'Hollandais volant',
+    description: 'Plat nommé en référence au célèbre bâteau fantôme.',
+    ingredients: [
+      { resourceId: 'gribouy-ink', amount: 2 },
+      { resourceId: 'food', amount: 1 },
+    ],
+    effects: [
+      UnlockUpgrade.temporary(dishUpgradeId('hollandais-volant'), 'criticalChance', 0.05, 35),
+      UnlockUpgrade.temporary(dishUpgradeId('hollandais-volant'), 'criticalDamage', 0.25, 35),
+    ],
+    tags: ['Combat'],
+    baseDurationSeconds: 35,
+    unlockMethod: explorerLevelUnlock(110),
+  },
   // {
   //   id: 'gamelle-du-voyageur',
   //   name: 'Gamelle du voyageur',

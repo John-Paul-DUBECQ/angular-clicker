@@ -34,7 +34,7 @@ export const MUSIC_SONGS: MusicSongDefinition[] = [
     name: 'Cristal lointain',
     description: 'Piano, cloches et basse. Tant que le combo tient, chaque coup est critique.',
     durationMinutes: 3,
-    cpm: 88 / 4,
+    cpm: 135/4,
     beats: 4,
     cooldownSeconds: 90,
     unlockUpgrades: [
@@ -42,24 +42,38 @@ export const MUSIC_SONGS: MusicSongDefinition[] = [
       UnlockUpgrade.whileCombo('music', 'critical-damage', 1.5),
       UnlockUpgrade.whileCombo('music', 'force-critical', 1),
     ],
-    code: `setcpm(88/4)
+    code: `// Tempo typique K-pop / UK Garage (135 BPM)
+setcpm(135/4)
 
-// Mélodie
-$melody: note("<  [69 72 76 79 76 72 74 72]  [67 71 74 79 74 71 72 74]  [65 69 72 77 76 72 69 67]  [64 67 71 76 71 67 69 71]  [69 72 76 81 79 76 72 74]  [67 71 74 79 77 74 71 72]  [65 69 72 76 74 72 69 65]  [64 67 71 76 74 71 67 64] >")
-  .sound("piano")
-  .gain(0.55)
-  .room(0.9)
+stack(
+  // 1. Mélodie principale (synthé brillant)
+  note("<[e5 d5 c5 b4] [a4 ~ c5 e5] [d5 c5 b4 a4] [g4 ~ b4 d5]>")
+    .s("triangle")
+    .lpf(2500)
+    .room(0.4)
+    .delay(0.25)
+    .gain(0.7),
 
-// Notes cristallines
-$bells: note("<  81 ~ 84 83 81 ~ 79 ~  79 ~ 83 81 79 ~ 76 ~  77 ~ 81 79 77 ~ 76 ~  76 ~ 79 77 76 ~ 74 ~  >")
-  .sound("triangle")
-  .gain(0.13)
-  .room(1)
+  // 2. Accords (progression pop nostalgique : Fmaj7 - Em7 - Dm7 - G7)
+  note("<[f3,a3,c4,e4] [e3,g3,b3,d4] [d3,f3,a3,c4] [g3,b3,d4,f4]>")
+    .s("sawtooth")
+    .lpf(1200)
+    .attack(0.05)
+    .release(0.4)
+    .gain(0.45),
 
-// Basse alternée
-$bass: note("<  45 ~ 52 ~ 48 ~ 52 ~  43 ~ 50 ~ 47 ~ 50 ~ 41 ~ 48 ~ 45 ~ 48 ~  40 ~ 47 ~ 43 ~ 47 ~ >")
-  .sound("sine")
-  .gain(0.25)
+  // 3. Ligne de basse groovy
+  note("<f2 [f2 f3] e2 [e2 e3] d2 [d2 d3] g2 [g2 b2]>")
+    .s("square")
+    .lpf(600)
+    .gain(0.8),
+
+  // 4. Rythmique K-pop / Breakbeat léger
+  s("bd*2 [~ cp] bd [cp ~], hh*8")
+    .bank("RolandTR909")
+    .gain(0.9)
+)
+
 `,
   },
   {

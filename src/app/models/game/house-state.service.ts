@@ -26,7 +26,7 @@ import {
 const CRITICAL_HOUSE_ID = 'critical-house';
 const CRITICAL_HOUSE_BASE_PRICE = 10;
 const CRITICAL_HOUSE_PRICE_GROWTH = 1.8;
-const CRITICAL_HOUSE_BONUS_PER_LEVEL = 0.03;
+const CRITICAL_HOUSE_BONUS_PER_LEVEL = 0.02;
 const CRITICAL_HOUSE_COSTS: ResourceCost[] = [
   { resourceId: 'food', amount: 5 },
   { resourceId: 'mosh-tooth', amount: 2 },
@@ -115,7 +115,7 @@ export class HouseStateService {
     {
       id: CRITICAL_HOUSE_ID,
       name: 'Maison du Mineur',
-      description: '+3 % de chance de coup critique par niveau.',
+      description: '+2 % de chance de coup critique par niveau.',
       imageUrl: 'assets/img/House/House1.png',
       tags: ['Combat'],
       level: 0,

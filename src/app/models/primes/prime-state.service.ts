@@ -181,6 +181,9 @@ export class PrimeStateService {
       entry.merchantId === trade?.merchantId && entry.endsAt > this.lastNow
     );
     if (!trade || !trader) return false;
+    if (trader.bought != null && !Object.prototype.hasOwnProperty.call(trader.bought, trade.id)) {
+      return false;
+    }
     const liveContext = this.withRespect(context);
     if (trade.unlockMethod && !trade.unlockMethod.isUnlocked(liveContext)) return false;
 
@@ -300,7 +303,7 @@ export class PrimeStateService {
           merchantId: trader.merchantId,
           dialogue: typeof trader.dialogue === 'string' ? trader.dialogue : '',
           endsAt: trader.endsAt,
-          bought: this.normalizeBought(trader.bought),
+          bought: trader.bought == null ? undefined : this.normalizeBought(trader.bought),
           goldCosts: this.normalizeGoldCosts(trader.goldCosts),
         }))
       : [];
@@ -324,6 +327,22 @@ export class PrimeStateService {
     } else if (before >= PRIME_MAX_OFFERS && this.offers.length < PRIME_MAX_OFFERS) {
       this.nextPrimeAt = now + this.spawnDelay();
     }
+  }
+
+  private generateTrades(merchantId: string): Record<string, number> {
+    const availableTrades = PRIME_TRADES.filter(
+      (trade) => trade.merchantId === merchantId
+    );
+
+    const bought: Record<string, number> = {};
+
+    for (const trade of availableTrades) {
+      if (Math.random() < trade.probabilityToSpawn) {
+        bought[trade.id] = 0;
+      }
+    }
+
+    return bought;
   }
 
   getPresentMerchantIds(now: number): string[] {
@@ -350,7 +369,7 @@ export class PrimeStateService {
       merchantId: merchant.id,
       dialogue,
       endsAt: now + TRADER_BASE_DURATION_MS + bonuses.extraDurationSeconds * 1000,
-      bought: {},
+      bought: this.generateTrades(merchant.id),
     });
     return true;
   }
@@ -404,7 +423,7 @@ export class PrimeStateService {
       merchantId: merchant.id,
       dialogue,
       endsAt: now + TRADER_BASE_DURATION_MS + bonuses.extraDurationSeconds * 1000,
-      bought: {},
+      bought: this.generateTrades(merchant.id),
     });
   }
 
@@ -444,6 +463,9 @@ export class PrimeStateService {
       remainingSeconds: Math.max(0, Math.ceil((trader.endsAt - now) / 1000)),
       trades: PRIME_TRADES
         .filter((trade) => trade.merchantId === trader.merchantId)
+        .filter((trade) =>
+          trader.bought == null || Object.prototype.hasOwnProperty.call(trader.bought, trade.id)
+        )
         .map((trade) => {
           const locked = trade.unlockMethod != null && !trade.unlockMethod.isUnlocked(context);
           const payable = this.lockedPayableGold(trader, trade);
@@ -562,7 +584,7 @@ export class PrimeStateService {
   private normalizeBought(bought: Record<string, number> | undefined): Record<string, number> {
     if (!bought) return {};
     return Object.entries(bought).reduce((next, [id, count]) => {
-      if (Number.isFinite(count) && count > 0) next[id] = Math.floor(count);
+      if (Number.isFinite(count) && count >= 0) next[id] = Math.floor(count);
       return next;
     }, {} as Record<string, number>);
   }
